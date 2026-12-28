@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Graphite
+Comment=Editor Markdown desktop local-first com blocos, temas e tabelas interativas
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/graphite.exe %u
+Terminal=false
+Type=Application
+Icon=graphite.exe
+Categories=Utility;
+StartupWMClass=graphite.exe
+
+ 

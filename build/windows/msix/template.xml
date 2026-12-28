@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="graphite.exe"
+        Arguments=""
+        InstallLocation="C:\Program Files\DaviMGDev\Graphite">
+    </Installer>
+    <PackageInformation
+        PackageName="Graphite"
+        PackageDisplayName="Graphite"
+        PublisherName="CN=DaviMGDev"
+        PublisherDisplayName="DaviMGDev"
+        Version="0.2.0.0"
+        PackageDescription="Editor Markdown desktop local-first com blocos, temas e tabelas interativas">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="dev.davimg.graphite"
+                Description="Editor Markdown desktop local-first com blocos, temas e tabelas interativas"
+                DisplayName="Graphite"
+                ExecutableName="graphite.exe"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>Graphite</DisplayName>
+            <PublisherDisplayName>DaviMGDev</PublisherDisplayName>
+            <Description>Editor Markdown desktop local-first com blocos, temas e tabelas interativas</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="graphite.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>

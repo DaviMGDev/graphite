@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="graphite" data-mode="dark" data-ligatures="on">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <title>Graphite</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <div class="app-body">
+        <!-- ==================== SIDEBAR UNIFICADA ==================== -->
+        <aside class="sidebar" id="sidebar" aria-label="Painel lateral">
+          <div class="sidebar-top">
+            <button
+              type="button"
+              class="brand-toggle-btn"
+              id="btn-sidebar"
+              aria-label="Expandir ou recolher barra lateral"
+              aria-pressed="true"
+              title="Expandir/recolher barra lateral (Ctrl+\)"
+            >
+              <span class="graphite-logo" data-icon="logo" aria-hidden="true"></span>
+              <span class="sidebar-hover-icon" data-icon="sidebar" aria-hidden="true"></span>
+            </button>
+            <span class="brand-name">Graphite</span>
+          </div>
+
+          <div class="sidebar-switcher" role="tablist" aria-label="Painéis">
+            <button type="button" class="switcher-btn active" data-panel="tabs" role="tab" aria-selected="true" title="Abas">
+              <span data-icon="tabs" aria-hidden="true"></span>
+              <span class="switcher-label">Abas</span>
+            </button>
+            <button type="button" class="switcher-btn" data-panel="files" role="tab" aria-selected="false" title="Arquivos">
+              <span data-icon="files" aria-hidden="true"></span>
+              <span class="switcher-label">Arquivos</span>
+            </button>
+            <button type="button" class="switcher-btn" data-panel="outline" role="tab" aria-selected="false" title="Sumário">
+              <span data-icon="outline" aria-hidden="true"></span>
+              <span class="switcher-label">Sumário</span>
+            </button>
+          </div>
+
+          <div class="sidebar-content sidebar-body">
+            <div class="panel" id="panel-tabs" role="tabpanel" aria-label="Abas abertas"></div>
+            <div class="panel" id="panel-files" role="tabpanel" aria-label="Arquivos" hidden></div>
+            <div class="panel" id="panel-outline" role="tabpanel" aria-label="Estrutura do documento" hidden></div>
+          </div>
+
+          <div class="sidebar-footer">
+            <button type="button" class="sidebar-settings-btn" id="btn-settings" title="Configurações (Ctrl+,)" aria-label="Configurações">
+              <span data-icon="settings" aria-hidden="true"></span>
+              <span class="settings-label">Configurações</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- ==================== PAINEL PRINCIPAL FLUTUANTE ==================== -->
+        <div class="main-pane">
+          <header class="headerbar" id="headerbar" role="banner">
+            <div class="header-left">
+              <span id="window-doc-label" class="active-filename">Sem título</span>
+              <span id="dirty-dot" class="dirty-dot" aria-label="Alterações não salvas" title="Alterações não salvas"></span>
+            </div>
+            <div class="header-right">
+              <button
+                type="button"
+                class="icon-btn"
+                id="btn-menu"
+                data-icon="menu"
+                title="Menu"
+                aria-label="Menu do aplicativo"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              ></button>
+              <div class="hamburger-dropdown dropdown-menu" id="menu-dropdown" role="menu" aria-label="Menu do aplicativo" hidden></div>
+              <div class="win-controls" aria-label="Controles da janela">
+                <button type="button" class="win-ctrl" id="btn-win-min" title="Minimizar" aria-label="Minimizar">─</button>
+                <button type="button" class="win-ctrl" id="btn-win-max" title="Maximizar / Restaurar" aria-label="Maximizar ou restaurar">▢</button>
+                <button type="button" class="win-ctrl close" id="btn-win-close" title="Fechar" aria-label="Fechar">✕</button>
+              </div>
+            </div>
+          </header>
+
+          <main class="editor-area" id="editorArea" role="main">
+            <div class="editor-container" id="editorContainer">
+              <div class="doc-header" id="doc-header">
+                <h1
+                  class="doc-title doc-inline-title"
+                  id="doc-title"
+                  contenteditable="plaintext-only"
+                  spellcheck="false"
+                  role="textbox"
+                  aria-label="Nome do documento"
+                  title="Clique para renomear"
+                ></h1>
+                <span class="doc-subtitle" id="doc-subtitle" hidden></span>
+              </div>
+              <div class="view preview" id="view-preview" tabindex="-1">
+                <article class="markdown-body" id="preview-article"></article>
+              </div>
+              <div class="view source" id="view-source" hidden>
+                <textarea
+                  id="source-editor"
+                  class="source-editor"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  autocorrect="off"
+                  wrap="off"
+                  aria-label="Editor de Markdown"
+                ></textarea>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <!-- ==================== STATUS BAR / FOOTER ==================== -->
+      <footer class="statusbar" role="contentinfo">
+        <div class="status-group status-left">
+          <span id="status-state" class="status-item status-state"></span>
+          <span id="status-path" class="status-item status-path"></span>
+        </div>
+        <div class="status-group status-right">
+          <span id="status-position" class="status-item"></span>
+          <span id="status-counts" class="status-item"></span>
+          <span id="status-theme" class="status-item"></span>
+        </div>
+      </footer>
+    </div>
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+    <div id="modal-root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
