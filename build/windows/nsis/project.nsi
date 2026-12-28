@@ -97,6 +97,34 @@ Section
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     !insertmacro wails.associateFiles
+    SetRegView 64
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown" "" "Documento Markdown"
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown" "FriendlyTypeName" "Documento Markdown"
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\DefaultIcon" "" "$INSTDIR\${PRODUCT_EXECUTABLE},0"
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\shell\open" "FriendlyAppName" "${INFO_PRODUCTNAME}"
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\shell\open\command" "" '"$INSTDIR\${PRODUCT_EXECUTABLE}" "%1"'
+
+    WriteRegStr SHCTX "Software\Classes\.md\OpenWithProgids" "Graphite.Markdown" ""
+    WriteRegStr SHCTX "Software\Classes\.markdown\OpenWithProgids" "Graphite.Markdown" ""
+    WriteRegStr SHCTX "Software\Classes\.mdown\OpenWithProgids" "Graphite.Markdown" ""
+    WriteRegStr SHCTX "Software\Classes\.mkd\OpenWithProgids" "Graphite.Markdown" ""
+
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}" "FriendlyAppName" "${INFO_PRODUCTNAME}"
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\DefaultIcon" "" "$INSTDIR\${PRODUCT_EXECUTABLE},0"
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\SupportedTypes" ".md" ""
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\SupportedTypes" ".markdown" ""
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\SupportedTypes" ".mdown" ""
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\SupportedTypes" ".mkd" ""
+    WriteRegStr SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}\shell\open\command" "" '"$INSTDIR\${PRODUCT_EXECUTABLE}" "%1"'
+
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities" "ApplicationName" "${INFO_PRODUCTNAME}"
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities" "ApplicationDescription" "Editor Markdown desktop local-first em blocos"
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities\FileAssociations" ".md" "Graphite.Markdown"
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities\FileAssociations" ".markdown" "Graphite.Markdown"
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities\FileAssociations" ".mdown" "Graphite.Markdown"
+    WriteRegStr SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities\FileAssociations" ".mkd" "Graphite.Markdown"
+    WriteRegStr SHCTX "Software\RegisteredApplications" "${INFO_PRODUCTNAME}" "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}\Capabilities"
+    System::Call 'shell32.dll::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
     !insertmacro wails.associateCustomProtocols
     
     !insertmacro wails.writeUninstaller
@@ -113,6 +141,16 @@ Section "uninstall"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
 
     !insertmacro wails.unassociateFiles
+    SetRegView 64
+    DeleteRegKey SHCTX "Software\Classes\Graphite.Markdown"
+    DeleteRegValue SHCTX "Software\Classes\.md\OpenWithProgids" "Graphite.Markdown"
+    DeleteRegValue SHCTX "Software\Classes\.markdown\OpenWithProgids" "Graphite.Markdown"
+    DeleteRegValue SHCTX "Software\Classes\.mdown\OpenWithProgids" "Graphite.Markdown"
+    DeleteRegValue SHCTX "Software\Classes\.mkd\OpenWithProgids" "Graphite.Markdown"
+    DeleteRegKey SHCTX "Software\Classes\Applications\${PRODUCT_EXECUTABLE}"
+    DeleteRegKey SHCTX "Software\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
+    DeleteRegValue SHCTX "Software\RegisteredApplications" "${INFO_PRODUCTNAME}"
+    System::Call 'shell32.dll::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
