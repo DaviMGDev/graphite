@@ -758,10 +758,12 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         ta.spellcheck = false;
         const prevContent = wrap.querySelector(".block-body");
         prevContent?.replaceWith(ta);
+        const initialRaw = block.raw;
         autoResize(ta);
         ta.focus();
         const pos = initialCursor !== undefined ? Math.min(ta.value.length, Math.max(0, initialCursor)) : ta.value.length;
         ta.setSelectionRange(pos, pos);
+        ta.scrollIntoView({ block: "nearest", inline: "nearest" });
 
         let closed = false;
         const cleanupSlash = attachSlashMenu(ta, (cmd) => {
@@ -803,12 +805,102 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           ta.dispatchEvent(new Event("input"));
         }
 
+        const findEditableBlock = (fromIdx: number, dir: -1 | 1): number => {
+          for (let j = fromIdx + dir; j >= 0 && j < blocks.length; j += dir) {
+            if (blocks[j].type !== "table" && blocks[j].type !== "frontmatter") return j;
+          }
+          return -1;
+        };
+
+        const navigateToBlock = (targetIdx: number, targetCursor: number): void => {
+          closed = true;
+          cleanupSlash();
+          block.raw = ta.value;
+          block.type = classifyBlock(ta.value, idx === 0);
+          let nextTarget = targetIdx;
+          let changed = ta.value !== initialRaw;
+          if (block.raw.trim() === "" && blocks.length > 1) {
+            blocks.splice(idx, 1);
+            if (nextTarget > idx) nextTarget -= 1;
+            changed = true;
+          } else {
+            const split = splitMarkdownBlocks(block.raw);
+            if (split.length > 1) {
+              blocks.splice(idx, 1, ...split);
+              if (nextTarget > idx) nextTarget += split.length - 1;
+              changed = true;
+            }
+          }
+          if (changed) commit();
+          renderAll(nextTarget, targetCursor);
+        };
+
         ta.addEventListener("keydown", (e) => {
           if (isSlashMenuOpen()) return;
           if (e.key === "Escape") {
             e.preventDefault();
             ta.blur();
             return;
+          }
+          if (
+            !e.shiftKey &&
+            !e.altKey &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            ta.selectionStart === ta.selectionEnd
+          ) {
+            const curPos = ta.selectionStart;
+            if (e.key === "ArrowLeft" && curPos === 0) {
+              const target = findEditableBlock(idx, -1);
+              if (target >= 0) {
+                e.preventDefault();
+                navigateToBlock(target, blocks[target].raw.length);
+                return;
+              }
+            } else if (e.key === "ArrowRight" && curPos === ta.value.length) {
+              const target = findEditableBlock(idx, 1);
+              if (target >= 0) {
+                e.preventDefault();
+                navigateToBlock(target, 0);
+                return;
+              }
+            } else if (e.key === "ArrowUp") {
+              const cur = getTextareaCaretViewportCoords(ta, curPos);
+              const first = getTextareaCaretViewportCoords(ta, 0);
+              if (Math.abs(cur.y - first.y) < cur.lineHeight * 0.5) {
+                const target = findEditableBlock(idx, -1);
+                if (target >= 0) {
+                  e.preventDefault();
+                  const prev = blocks[target].raw;
+                  let targetCursor: number;
+                  if (curPos === 0) {
+                    targetCursor = prev.length;
+                  } else {
+                    const prevLastStart = prev.lastIndexOf("\n") + 1;
+                    const col = curPos - (ta.value.lastIndexOf("\n", curPos - 1) + 1);
+                    targetCursor = Math.min(prevLastStart + col, prev.length);
+                  }
+                  navigateToBlock(target, targetCursor);
+                  return;
+                }
+              }
+            } else if (e.key === "ArrowDown") {
+              const cur = getTextareaCaretViewportCoords(ta, curPos);
+              const last = getTextareaCaretViewportCoords(ta, ta.value.length);
+              if (Math.abs(cur.y - last.y) < cur.lineHeight * 0.5) {
+                const target = findEditableBlock(idx, 1);
+                if (target >= 0) {
+                  e.preventDefault();
+                  const next = blocks[target].raw;
+                  const lineStart = ta.value.lastIndexOf("\n", curPos - 1) + 1;
+                  const col = curPos - lineStart;
+                  const nextFirstNl = next.indexOf("\n");
+                  const nextFirstEnd = nextFirstNl < 0 ? next.length : nextFirstNl;
+                  navigateToBlock(target, Math.min(col, nextFirstEnd));
+                  return;
+                }
+              }
+            }
           }
           const nonMergeableTypes = new Set<BlockItem["type"]>(["table", "mermaid", "code", "math", "frontmatter"]);
           if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0) {
