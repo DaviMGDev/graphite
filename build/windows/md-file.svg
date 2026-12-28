@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Minimal folded document sheet -->
+  <path
+    d="M52 16H158L204 62V224C204 232.837 196.837 240 188 240H52C43.163 240 36 232.837 36 224V32C36 23.163 43.163 16 52 16Z"
+    fill="#F6F6F4"
+    stroke="#262626"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <!-- Folded top-right corner (dog-ear) -->
+  <path
+    d="M158 16V54C158 58.418 161.582 62 166 62H204L158 16Z"
+    fill="#E2E2DE"
+    stroke="#262626"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <!-- Geometric vector graphite stone (from variacoes-pedra.svg) -->
+  <g transform="translate(120 144) scale(0.118) translate(-600 -600)" stroke-linejoin="round" stroke-linecap="round">
+    <path
+      d="M150 634L156 619L379 337L813 204L1050 596L1040 836L891 977L864 990L340 996L199 894Z"
+      fill="#222222"
+      stroke="#222222"
+      stroke-width="24"
+    />
+    <path
+      d="M379 337L432 621L716 474L813 204M716 474L844 605L1050 596M844 605L682 885L1040 836M682 885L393 846L432 621M682 885L891 977M156 619L393 846L278 951"
+      fill="none"
+      stroke="#F6F6F4"
+      stroke-width="28"
+    />
+  </g>
+</svg>

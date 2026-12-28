@@ -97,10 +97,11 @@ Section
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     !insertmacro wails.associateFiles
+    File "/oname=md-file.ico" "..\md-file.ico"
     SetRegView 64
     WriteRegStr SHCTX "Software\Classes\Graphite.Markdown" "" "Documento Markdown"
     WriteRegStr SHCTX "Software\Classes\Graphite.Markdown" "FriendlyTypeName" "Documento Markdown"
-    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\DefaultIcon" "" "$INSTDIR\${PRODUCT_EXECUTABLE},0"
+    WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\DefaultIcon" "" "$INSTDIR\md-file.ico,0"
     WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\shell\open" "FriendlyAppName" "${INFO_PRODUCTNAME}"
     WriteRegStr SHCTX "Software\Classes\Graphite.Markdown\shell\open\command" "" '"$INSTDIR\${PRODUCT_EXECUTABLE}" "%1"'
 
