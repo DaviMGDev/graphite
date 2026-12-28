@@ -819,11 +819,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           block.type = classifyBlock(ta.value, idx === 0);
           let nextTarget = targetIdx;
           let changed = ta.value !== initialRaw;
-          if (block.raw.trim() === "" && blocks.length > 1) {
-            blocks.splice(idx, 1);
-            if (nextTarget > idx) nextTarget -= 1;
-            changed = true;
-          } else {
+          if (block.raw.trim() !== "") {
             const split = splitMarkdownBlocks(block.raw);
             if (split.length > 1) {
               blocks.splice(idx, 1, ...split);
@@ -865,9 +861,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
                 return;
               }
             } else if (e.key === "ArrowUp") {
-              const cur = getTextareaCaretViewportCoords(ta, curPos);
-              const first = getTextareaCaretViewportCoords(ta, 0);
-              if (Math.abs(cur.y - first.y) < cur.lineHeight * 0.5) {
+              const onFirstLine =
+                curPos === 0 ||
+                (() => {
+                  const cur = getTextareaCaretViewportCoords(ta, curPos);
+                  const first = getTextareaCaretViewportCoords(ta, 0);
+                  return Math.abs(cur.y - first.y) < cur.lineHeight * 0.5;
+                })();
+              if (onFirstLine) {
                 const target = findEditableBlock(idx, -1);
                 if (target >= 0) {
                   e.preventDefault();
@@ -885,9 +886,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
                 }
               }
             } else if (e.key === "ArrowDown") {
-              const cur = getTextareaCaretViewportCoords(ta, curPos);
-              const last = getTextareaCaretViewportCoords(ta, ta.value.length);
-              if (Math.abs(cur.y - last.y) < cur.lineHeight * 0.5) {
+              const onLastLine =
+                curPos === ta.value.length ||
+                (() => {
+                  const cur = getTextareaCaretViewportCoords(ta, curPos);
+                  const last = getTextareaCaretViewportCoords(ta, ta.value.length);
+                  return Math.abs(cur.y - last.y) < cur.lineHeight * 0.5;
+                })();
+              if (onLastLine) {
                 const target = findEditableBlock(idx, 1);
                 if (target >= 0) {
                   e.preventDefault();
@@ -903,12 +909,12 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             }
           }
           const nonMergeableTypes = new Set<BlockItem["type"]>(["table", "mermaid", "code", "math", "frontmatter"]);
-          if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0) {
-            if (ta.value === "" && blocks.length > 1) {
+          if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0 && idx > 0) {
+            if (ta.value === "") {
               e.preventDefault();
               closed = true;
               cleanupSlash();
-              const prevIdx = Math.max(0, idx - 1);
+              const prevIdx = idx - 1;
               blocks.splice(idx, 1);
               const target = blocks[prevIdx];
               commit();
@@ -919,30 +925,28 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               }
               return;
             }
-            if (idx > 0) {
-              const prev = blocks[idx - 1];
-              if (prev.type === "hr") {
-                e.preventDefault();
-                closed = true;
-                cleanupSlash();
-                block.raw = ta.value;
-                blocks.splice(idx - 1, 1);
-                commit();
-                renderAll(idx - 1, 0);
-                return;
-              }
-              if (!nonMergeableTypes.has(prev.type) && !nonMergeableTypes.has(block.type) && block.type !== "hr") {
-                e.preventDefault();
-                closed = true;
-                cleanupSlash();
-                const joinPos = prev.raw.length;
-                prev.raw = prev.raw + ta.value;
-                prev.type = classifyBlock(prev.raw, idx - 1 === 0);
-                blocks.splice(idx, 1);
-                commit();
-                renderAll(idx - 1, joinPos);
-                return;
-              }
+            const prev = blocks[idx - 1];
+            if (prev.type === "hr") {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              block.raw = ta.value;
+              blocks.splice(idx - 1, 1);
+              commit();
+              renderAll(idx - 1, 0);
+              return;
+            }
+            if (!nonMergeableTypes.has(prev.type) && !nonMergeableTypes.has(block.type) && block.type !== "hr") {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              const joinPos = prev.raw.length;
+              prev.raw = prev.raw + ta.value;
+              prev.type = classifyBlock(prev.raw, idx - 1 === 0);
+              blocks.splice(idx, 1);
+              commit();
+              renderAll(idx - 1, joinPos);
+              return;
             }
           }
           if (
@@ -951,6 +955,20 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             ta.selectionEnd === ta.value.length &&
             idx < blocks.length - 1
           ) {
+            if (ta.value === "") {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              blocks.splice(idx, 1);
+              const target = blocks[idx];
+              commit();
+              if (target.type === "table" || target.type === "frontmatter") {
+                renderAll();
+              } else {
+                renderAll(idx, 0);
+              }
+              return;
+            }
             const next = blocks[idx + 1];
             if (next.type === "hr") {
               e.preventDefault();
@@ -1135,13 +1153,13 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           if (closed) return;
           closed = true;
           cleanupSlash();
-          const split = splitMarkdownBlocks(block.raw);
+          const split = block.raw.trim() !== "" ? splitMarkdownBlocks(block.raw) : [];
           if (split.length > 1) {
             blocks.splice(idx, 1, ...split);
-          } else if (block.raw.trim() === "" && blocks.length > 1) {
-            blocks.splice(idx, 1);
+            commit();
+          } else if (ta.value !== initialRaw) {
+            commit();
           }
-          commit();
           renderAll();
         });
       };
@@ -1442,7 +1460,10 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       const body = document.createElement("div");
       body.className = "block-body md-rendered";
       if (!block.raw.trim()) {
-        body.innerHTML = `<p class="block-placeholder">Clique para escrever ou digite <code>/</code> para comandos…</p>`;
+        body.innerHTML =
+          blocks.length === 1
+            ? `<p class="block-placeholder">Clique para escrever ou digite <code>/</code> para comandos…</p>`
+            : `<p class="block-empty-line">&nbsp;</p>`;
       } else {
         body.innerHTML = renderMarkdown(block.raw).html;
         onRenderBlock?.(body);
