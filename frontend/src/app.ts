@@ -771,17 +771,6 @@ function focusSourceEditor(): void {
 
 function newTab(): void {
   closeMenu(false);
-  const current = activeTab();
-  if (current && !current.path && !current.dirty && current.content === "") {
-    state.viewMode = "source";
-    applyViewMode();
-    updateStatus();
-    focusSourceEditor();
-    const length = dom.sourceEditor.value.length;
-    dom.sourceEditor.setSelectionRange(length, length);
-    scheduleSessionSave();
-    return;
-  }
   if (state.tabs.length >= MAX_TABS) {
     showToast(`Limite de ${MAX_TABS} abas abertas atingido. Feche uma aba para continuar.`, "error");
     return;
@@ -791,13 +780,17 @@ function newTab(): void {
   state.activeId = tab.id;
   editorTabId = "";
   previewKey = "";
-  state.viewMode = "source";
+  if (state.viewMode === "reading") state.viewMode = "preview";
   dom.viewPreview.scrollTop = 0;
   renderAll();
   void loadFolderFiles();
   scheduleSessionSave();
-  focusSourceEditor();
-  dom.sourceEditor.setSelectionRange(0, 0);
+  if (state.viewMode === "source") {
+    focusSourceEditor();
+    dom.sourceEditor.setSelectionRange(0, 0);
+  } else {
+    dom.editorArea.focus({ preventScroll: true });
+  }
 }
 
 function activateTab(id: string, focus: "editor" | "tab" | "none" = "none"): void {
