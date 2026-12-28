@@ -48,14 +48,17 @@ const GRAPHITE_CSS = `
   border-color: var(--border);
 }
 .top-tab.active {
+  color: var(--text-primary);
+}
+.tab-slide-bg {
   background: var(--bg-editor);
   border: 2px solid var(--border-strong);
   border-bottom: none;
+  border-radius: 9px 9px 0 0;
   box-shadow: none;
-  color: var(--text-primary);
 }
-.top-tab.active::before,
-.top-tab.active::after {
+.tab-slide-bg::before,
+.tab-slide-bg::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -64,11 +67,11 @@ const GRAPHITE_CSS = `
   pointer-events: none;
   z-index: 3;
 }
-.top-tab.active::before {
+.tab-slide-bg::before {
   left: -10px;
   background: radial-gradient(circle at 0 0, transparent 7.6px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10px);
 }
-.top-tab.active::after {
+.tab-slide-bg::after {
   right: -10px;
   background: radial-gradient(circle at 100% 0, transparent 7.6px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10px);
 }
@@ -402,14 +405,17 @@ const FLUENT_CSS = `
   background: color-mix(in srgb, var(--bg-hover) 78%, transparent);
 }
 .top-tab.active {
+  color: var(--text-primary);
+}
+.tab-slide-bg {
   background: var(--bg-editor);
   border: 1px solid var(--border);
   border-bottom: none;
+  border-radius: 10px 10px 0 0;
   box-shadow: none;
-  color: var(--text-primary);
 }
-.top-tab.active::before,
-.top-tab.active::after {
+.tab-slide-bg::before,
+.tab-slide-bg::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -426,11 +432,11 @@ const FLUENT_CSS = `
   background: color-mix(in srgb, var(--bg-hover) 78%, transparent);
   border-color: transparent !important;
 }
-.top-tab.active::before {
+.tab-slide-bg::before {
   left: -10px;
   background: radial-gradient(circle at 0 0, transparent 8.5px, var(--border) 8.9px, var(--border) 9.7px, var(--bg-editor) 10px);
 }
-.top-tab.active::after {
+.tab-slide-bg::after {
   right: -10px;
   background: radial-gradient(circle at 100% 0, transparent 8.5px, var(--border) 8.9px, var(--border) 9.7px, var(--bg-editor) 10px);
 }

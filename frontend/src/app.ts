@@ -99,6 +99,8 @@ interface DomRefs {
   sidebar: HTMLElement;
   editorArea: HTMLElement;
   tabStrip: HTMLElement;
+  tabStripItems: HTMLElement;
+  tabSlideBg: HTMLElement;
   btnTabScrollLeft: HTMLButtonElement;
   btnTabScrollRight: HTMLButtonElement;
   btnNewTab: HTMLButtonElement;
@@ -159,6 +161,8 @@ function initDom(): void {
     sidebar: requireElement("sidebar"),
     editorArea: requireElement("editorArea"),
     tabStrip: requireElement("tab-strip"),
+    tabStripItems: requireElement("tab-strip-items"),
+    tabSlideBg: requireElement("tab-slide-bg"),
     btnTabScrollLeft: requireElement<HTMLButtonElement>("btn-tab-scroll-left"),
     btnTabScrollRight: requireElement<HTMLButtonElement>("btn-tab-scroll-right"),
     btnNewTab: requireElement("btn-new-tab"),
@@ -1670,7 +1674,40 @@ function setViewMode(mode: ViewMode, focus = true): void {
   if (mode === "source" && focus) focusSourceEditor();
 }
 
-function syncTabStripOverflow(): void {
+let lastSlideTabIds = "";
+let lastSlideActiveId = "";
+
+function syncTabSlide(animate: boolean): void {
+  const activeEl = dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active");
+  if (!activeEl) {
+    dom.tabSlideBg.classList.remove("is-ready");
+    return;
+  }
+  const stripRect = dom.tabStrip.getBoundingClientRect();
+  const activeRect = activeEl.getBoundingClientRect();
+  const left = activeRect.left - stripRect.left + dom.tabStrip.scrollLeft;
+  const width = activeRect.width;
+  const flushLeft =
+    state.sidebarOpen &&
+    dom.btnTabScrollLeft.hidden &&
+    dom.tabStrip.scrollLeft <= 2 &&
+    activeEl === dom.tabStripItems.firstElementChild;
+  dom.tabSlideBg.classList.toggle("is-flush-left", flushLeft);
+
+  if (!animate || prefersReducedMotion() || !dom.tabSlideBg.classList.contains("is-ready")) {
+    dom.tabSlideBg.classList.add("no-transition");
+    dom.tabSlideBg.style.transform = `translate3d(${left}px, 0, 0)`;
+    dom.tabSlideBg.style.width = `${width}px`;
+    dom.tabSlideBg.classList.add("is-ready");
+    void dom.tabSlideBg.offsetWidth;
+    dom.tabSlideBg.classList.remove("no-transition");
+  } else {
+    dom.tabSlideBg.style.transform = `translate3d(${left}px, 0, 0)`;
+    dom.tabSlideBg.style.width = `${width}px`;
+  }
+}
+
+function syncTabStripOverflow(updateSlide = true): void {
   const strip = dom.tabStrip;
   const overflows = strip.scrollWidth > strip.clientWidth + 2;
   dom.btnTabScrollLeft.hidden = !overflows;
@@ -1680,10 +1717,17 @@ function syncTabStripOverflow(): void {
     dom.btnTabScrollRight.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
   }
   strip.classList.toggle("is-scrolled-left", strip.scrollLeft > 2);
+  if (updateSlide) syncTabSlide(false);
 }
 
 function renderDocLabel(): void {
-  dom.tabStrip.innerHTML = state.tabs
+  const currentTabIds = state.tabs.map((t) => t.id).join("\u0000");
+  const shouldAnimate =
+    currentTabIds === lastSlideTabIds && lastSlideActiveId !== "" && lastSlideActiveId !== state.activeId;
+  lastSlideTabIds = currentTabIds;
+  lastSlideActiveId = state.activeId;
+
+  dom.tabStripItems.innerHTML = state.tabs
     .map((tab) => {
       const active = tab.id === state.activeId;
       const title = escapeHtml(tab.title || "Sem título");
@@ -1696,12 +1740,13 @@ function renderDocLabel(): void {
     })
     .join("");
   window.requestAnimationFrame(() => {
-    dom.tabStrip.querySelector<HTMLElement>(".top-tab.active")?.scrollIntoView({
+    dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active")?.scrollIntoView({
       behavior: "auto",
       inline: "nearest",
       block: "nearest",
     });
-    syncTabStripOverflow();
+    syncTabStripOverflow(false);
+    syncTabSlide(shouldAnimate);
   });
 }
 

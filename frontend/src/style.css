@@ -5364,8 +5364,8 @@ table.obsidian-table {
 
 .app-shell.sidebar-hidden:has(.brand-toggle-btn:hover) .titlebar-left::after,
 .app-shell.sidebar-hidden:has(#btn-tab-scroll-left:not([hidden])) .titlebar-left::after,
-.app-shell.sidebar-hidden:has(.tab-strip > .top-tab:first-child.active) .titlebar-left::after,
-.app-shell.sidebar-hidden:has(.tab-strip > .top-tab:first-child:hover) .titlebar-left::after {
+.app-shell.sidebar-hidden:has(.tab-strip-items > .top-tab:first-child.active) .titlebar-left::after,
+.app-shell.sidebar-hidden:has(.tab-strip-items > .top-tab:first-child:hover) .titlebar-left::after {
   opacity: 0;
 }
 
@@ -5402,10 +5402,52 @@ table.obsidian-table {
 }
 
 .tab-strip {
+  position: relative;
   flex: 0 1 auto;
   align-items: flex-end !important;
   padding: 0 10px 0 0 !important;
   gap: 0;
+}
+
+.tab-strip-items {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 0;
+}
+
+.tab-slide-bg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 32px;
+  border-radius: 10px 10px 0 0;
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  will-change: transform, width;
+  transition: transform 190ms cubic-bezier(0.2, 0, 0, 1), width 190ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tab-slide-bg.is-ready {
+  opacity: 1;
+}
+
+.tab-slide-bg.no-transition {
+  transition: none !important;
+}
+
+.tab-slide-bg::before,
+.tab-slide-bg::after {
+  transition: opacity 150ms ease;
+}
+
+.tab-slide-bg.is-flush-left::before {
+  opacity: 0;
 }
 
 .app-shell.sidebar-hidden .tab-strip,
@@ -5414,12 +5456,8 @@ table.obsidian-table {
 }
 
 /* Flush seam ONLY when sidebar open, not overflowing, not scrolled, and tab 1 active */
-.app-shell:not(.sidebar-hidden):has(#btn-tab-scroll-left[hidden]):has(.tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active) .main-pane {
+.app-shell:not(.sidebar-hidden):has(#btn-tab-scroll-left[hidden]):has(.tab-strip:not(.is-scrolled-left) .tab-strip-items > .top-tab:first-child.active) .main-pane {
   border-top-left-radius: 0 !important;
-}
-
-.app-shell:not(.sidebar-hidden):has(#btn-tab-scroll-left[hidden]) .tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active::before {
-  display: none !important;
 }
 
 .top-tab {
@@ -5440,6 +5478,7 @@ table.obsidian-table {
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
+  z-index: 2;
   transition: color 0.12s ease;
 }
 
@@ -5449,7 +5488,9 @@ table.obsidian-table {
 }
 
 .top-tab.active {
-  background: var(--bg-editor);
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
   color: var(--text-primary);
   font-weight: 600;
   z-index: 3;
@@ -5492,8 +5533,7 @@ table.obsidian-table {
   border: 1px solid transparent;
   pointer-events: none;
   z-index: 0;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-  transform: scale(0.97);
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .top-tab:not(.active):hover::before {
@@ -5727,17 +5767,6 @@ table.obsidian-table {
   }
 }
 
-@keyframes graphiteTabActivate {
-  from {
-    opacity: 0.85;
-    transform: translateY(1px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .dropdown-menu,
 .hamburger-dropdown,
 .table-ctx-menu,
@@ -5748,20 +5777,11 @@ table.obsidian-table {
 }
 
 .top-tab {
-  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
-}
-
-.top-tab.active {
-  animation: graphiteTabActivate 140ms cubic-bezier(0.2, 0, 0, 1);
+  transition: color 140ms ease;
 }
 
 .top-tab:not(.active)::before {
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-  transform: scale(0.97);
-}
-
-.top-tab:not(.active):hover::before {
-  transform: scale(1);
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .md-block {
@@ -5793,6 +5813,7 @@ table.obsidian-table {
   }
   .top-tab,
   .top-tab:not(.active)::before,
+  .tab-slide-bg,
   .titlebar-left,
   .titlebar-tabs,
   .md-block {
