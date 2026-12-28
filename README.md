@@ -1,97 +1,124 @@
+<div align="center">
+
+<img src="frontend/public/logo-256.png" alt="Graphite" width="96" />
+
 # Graphite
 
-Editor Markdown para desktop, **local-first**, feito em Go + Wails v3. Arquivos
-reais no disco, janela nativa e visualização offline com tabelas, matemática
-(KaTeX), diagramas Mermaid, realce de código e links entre notas.
+**Editor Markdown desktop *local-first* em blocos, rápido, offline e personalizável.**
 
-> **Download:** veja a página de [releases](https://github.com/DaviMGDev/graphite/releases).
-> Requer Windows 10/11 de 64 bits com Microsoft Edge WebView2.
+![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white)
+![Wails v3](https://img.shields.io/badge/Wails-v3-DF0000?style=flat-square)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-10%2F11%20(WebView2)-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-lightgrey?style=flat-square)
 
-## Recursos
+[Download (Releases)](https://github.com/DaviMGDev/graphite/releases) · [Recursos](#recursos-principais) · [Atalhos](#atalhos-de-teclado) · [CLI](#uso-via-cli) · [Desenvolvimento](#desenvolvimento)
 
-- **Fluxo de arquivos estilo Bloco de Notas** — sem pasta ou workspace
-  obrigatório. Abra arquivos `.md` de onde quiser, arraste abas, use
-  “Salvar como” quando precisar.
-- **Abas e sessão restaurada** — até 40 abas; ao reabrir, o Graphite restaura
-  abas, visualização, painéis e rascunhos não salvos.
-- **Autosave de rascunhos e proteção contra perda de dados** — alterações não
-  salvas viram rascunho da sessão. Se o arquivo mudou no disco ou foi
-  removido, o salvamento pede confirmação antes de sobrescrever ou recriar.
-- **Visualizar / Fonte / Leitura** — `Ctrl+1`, `Ctrl+2`, `Ctrl+3` (ou
-  `Ctrl+PageUp/PageDown` para alternar abas).
-- **Markdown completo** — GitHub Flavored Markdown, tabelas com rolagem,
-  listas de tarefas, blocos de código com realce e botão “Copiar”, citações,
-  imagens locais relativas ao documento, títulos com âncoras e estrutura
-  navegável.
-- **Matemática e diagramas** — fórmulas em `$...$` e `$$...$$` renderizadas com
-  KaTeX; diagramas em blocos ```` ```mermaid ```` renderizados localmente.
-- **Wikilinks** — `[[nome-da-nota]]` ou `[[alvo|rótulo]]` abrem outra aba aberta
-  ou um arquivo da mesma pasta; links relativos `.md` também funcionam.
-- **Temas** — **Graphite Sketch** (visual “desenhado à mão”, em claro e escuro)
-  e **Fluent** (limpo, inspirado no Windows 11). Importe seus próprios temas
-  como pacotes `.zip`.
-- **Pacotes de ícones** — ícones semânticos em dois estilos embutidos
-  (Sketch e Fluent) e pacotes personalizados importáveis via `.zip`.
-- **Tipografia** — Kalam, Inter e JetBrains Mono embutidas; importe fontes
-  TTF, OTF ou WOFF2. **Ligaduras tipográficas** (`->`, `=>`, `!=`, `===`)
-  ligadas por padrão no editor de código e nos blocos de código, com opção
-  para desligar.
-- **Interface em português do Brasil**, offline, com política de segurança
-  restritiva (CSP) e sem envio de documentos para a rede. Imagens remotas em
-  pré-visualizações são bloqueadas; apenas imagens locais relativas à pasta do
-  documento são carregadas.
+<br />
+
+<img src="docs/screenshots/hero-graphite-dark.png" alt="Graphite — Editor Markdown" width="100%" />
+
+</div>
+
+---
+
+## Recursos principais
+
+- **Editor em blocos & Tabelas estilo planilha**
+  Edição direta por bloco, menu `/` (*slash commands*), seleção múltipla por retângulo com *auto-scroll*, arrastar-e-soltar, checkboxes clicáveis, cartões de **Frontmatter YAML** e tabelas interativas estilo Google Sheets (seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas).
+- **Markdown rico & offline**
+  GitHub Flavored Markdown completo, matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, realce de código com botão **Copiar** e ligaduras tipográficas, **wikilinks** (`[[nota]]`), imagens locais relativas e política de segurança restritiva (CSP) sem envio de dados para a rede.
+- **Produtividade**
+  **Paleta de Comandos** (`Ctrl+P` / `Ctrl+K`) com busca fuzzy sem acentos e *preview ao vivo*, **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) com suporte a regex, palavra inteira e Undo atômico, histórico **Desfazer/Refazer** por aba, **Auto-save** opcional e até **40 abas acopladas** com restauração de sessão.
+- **Personalização total**
+  Dois temas embutidos (**Graphite** monocromático neobrutalista e **Fluent** inspirado no Windows 11 Mica), modos **Claro / Escuro / Sistema**, **cor primária (destaque)** customizável com contraste WCAG automático, além de importação de **temas (`.zip`)**, **pacotes de ícones (`.zip`)** e **fontes (`.ttf`, `.otf`, `.woff2`)**.
+- **CLI integrada no terminal**
+  Abra arquivos direto do PowerShell ou CMD com `graphite arquivo.md`.
+
+---
+
+## Capturas de tela
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/find-replace.png" alt="Localizar e Substituir (Ctrl+H)" />
+      <br /><sub><b>Localizar e Substituir</b> — <code>Ctrl+F</code> / <code>Ctrl+H</code> com destaque via <code>CSS.highlights</code></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/palette.png" alt="Paleta de Comandos (Ctrl+P)" />
+      <br /><sub><b>Paleta de Comandos</b> — busca fuzzy e <i>preview</i> ao vivo de temas e cores</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/screenshots/settings-appearance.png" alt="Configurações de Aparência e Cor Primária" width="82%" />
+      <br /><sub><b>Configurações</b> — temas Graphite e Fluent, modo Sistema e cor primária customizável</sub>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Atalhos de teclado
 
 | Atalho | Ação |
 | --- | --- |
+| `Ctrl+P` / `Ctrl+K` | Paleta de comandos |
+| `Ctrl+F` | Localizar |
+| `Ctrl+H` | Localizar e substituir |
+| `F3` / `Shift+F3` | Próxima / ocorrência anterior |
 | `Ctrl+N` | Nova aba |
 | `Ctrl+O` | Abrir arquivo(s) |
-| `Ctrl+S` | Salvar |
-| `Ctrl+Shift+S` | Salvar como |
+| `Ctrl+S` / `Ctrl+Shift+S` | Salvar / Salvar como |
 | `Ctrl+W` | Fechar aba |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Preview (Blocos) / Fonte / Leitura |
+| `Ctrl+\` | Mostrar ou ocultar sumário |
+| `/` | Menu de comandos no editor |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Próxima / aba anterior |
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Visualizar / Fonte / Leitura |
-| `Ctrl+\` | Mostrar ou ocultar painel lateral |
 | `Ctrl+,` | Configurações |
+
+---
+
+## Uso via CLI
+
+```powershell
+graphite                  # abre o Graphite (restaurando a última sessão)
+graphite README.md        # abre um arquivo específico
+graphite a.md b.md        # abre múltiplos arquivos em abas
+graphite --version        # exibe a versão instalada
+graphite --help           # exibe a ajuda da CLI
+```
+
+---
 
 ## Instalação
 
-### Instalador
+> Requer **Windows 10/11 (64 bits)** com **Microsoft Edge WebView2**.
 
-Baixe `graphite-amd64-installer.exe` na release mais recente e execute. A
-instalação é **por usuário** (`%LOCALAPPDATA%\Programs\Graphite`), sem pedir
-privilégios de administrador, e cria atalhos na área de trabalho e no menu
-Iniciar. O desinstalador fica disponível em “Aplicativos instalados”.
+- **Instalador (recomendado):** baixe `graphite-amd64-installer.exe` na página de [releases](https://github.com/DaviMGDev/graphite/releases). A instalação é por usuário (`%LOCALAPPDATA%\Programs\Graphite`), sem exigir privilégios de administrador.
+- **Portátil:** baixe `graphite-amd64.exe` e execute onde preferir. Os dados continuam compartilhados em `%APPDATA%\Graphite`.
 
-### Versão portátil
+*Os binários ainda não possuem assinatura digital comercial; o SmartScreen pode exibir um aviso na primeira execução. Os checksums SHA-256 acompanham cada release.*
 
-Baixe `graphite-amd64.exe` (ou compile você mesmo) e execute onde quiser. Os
-dados do aplicativo continuam em `%APPDATA%\Graphite`, de modo que instalação
-e portátil compartilham configurações, temas e sessão.
+---
 
-> Os binários não são assinados com certificado comercial; o SmartScreen pode
-> exibir um aviso na primeira execução. Os checksums SHA-256 acompanham cada
-> release.
+<details>
+<summary><b>Personalização avançada (pacotes <code>.zip</code> e locais de dados)</b></summary>
 
-## Onde ficam os dados
+<br />
 
 | Conteúdo | Local |
 | --- | --- |
 | Configurações e sessão | `%APPDATA%\Graphite\settings.json`, `session.json` |
 | Temas importados | `%APPDATA%\Graphite\themes` |
-| Pacotes de ícones importados | `%APPDATA%\Graphite\iconpacks` |
+| Pacotes de ícones | `%APPDATA%\Graphite\iconpacks` |
 | Fontes importadas | `%APPDATA%\Graphite\fonts` |
-
-Desinstalar o aplicativo remove o programa, mas **não** apaga seus dados
-(configurações, temas e fontes importados) nem seus documentos.
-
-## Criando temas, ícones e fontes
 
 ### Tema (`.zip`)
 
-Inclua `theme.json` na raiz do zip (ou dentro de uma única pasta) e,
-opcionalmente, `theme.css`.
+Inclua `theme.json` na raiz do zip (ou dentro de uma única pasta) e, opcionalmente, `theme.css` (escopado com `@scope`, sem recursos remotos):
 
 ```json
 {
@@ -111,14 +138,9 @@ opcionalmente, `theme.css`.
 }
 ```
 
-Consulte a tela **Configurações → Aparência** do aplicativo para a lista de
-tokens disponíveis. O CSS opcional é isolado ao tema (`@scope`) e não pode
-carregar recursos remotos.
-
 ### Pacote de ícones (`.zip`)
 
-Inclua `pack.json` e arquivos SVG 24×24 monocromáticos
-(`stroke="currentColor"` ou `fill="currentColor"`):
+Inclua `pack.json` e SVGs 24×24 monocromáticos (`stroke="currentColor"` ou `fill="currentColor"`):
 
 ```json
 {
@@ -132,24 +154,17 @@ Inclua `pack.json` e arquivos SVG 24×24 monocromáticos
 }
 ```
 
-Nomes semânticos incluem `tabs`, `files`, `outline`, `save`, `open`,
-`settings`, `search`, `preview`, `source`, `reading`, `new-file`, `close`,
-`trash`, `palette`, `type` e `icons`. Scripts, eventos e links externos nos
-SVGs são rejeitados.
-
 ### Fontes
 
-Importe arquivos `.ttf`, `.otf` ou `.woff2` em
-**Configurações → Tipografia** (limite de 15 MB por arquivo). Fontes
-personalizadas ficam disponíveis para a interface e para o editor/código.
+Importe arquivos `.ttf`, `.otf` ou `.woff2` (até 15 MB) em **Configurações → Tipografia**.
+
+</details>
+
+---
 
 ## Desenvolvimento
 
-Pré-requisitos:
-
-- Go 1.24+
-- Wails v3 (`wails3`)
-- Node.js 20+ e npm
+Pré-requisitos: **Go 1.24+**, **Node.js 20+** e **Wails v3 (`wails3`)**.
 
 ```powershell
 # dependências do frontend
@@ -157,40 +172,20 @@ cd frontend
 npm install
 cd ..
 
-# desenvolvimento com recarga automática
+# modo desenvolvimento com recarga automática
 wails3 dev
 
 # testes do backend
 go test ./...
 
-# build de produção (frontend + bin/graphite.exe)
+# build de produção (bin/graphite.exe)
 wails3 build
-
-# instalador NSIS por usuário + checksums
-wails3 task windows:package INSTALL_SCOPE=user
-Get-FileHash bin\graphite-amd64.exe, bin\graphite-amd64-installer.exe -Algorithm SHA256
 ```
 
-Estrutura principal:
+**Arquitetura resumida:** backend em Go (`main.go`, `store.go`, `service.go`, `cli_windows.go`) expondo persistência local e diálogos nativos via Wails v3 + WebView2, e frontend modular em TypeScript + Vite (`app.ts`, `blocks.ts`, `find.ts`, `palette.ts`, `menu.ts`, `settings.ts`, `themes.ts`, `markdown.ts`).
 
-- `main.go` — janela nativa, CSP, dados e inicialização do Wails.
-- `store.go` — persistência segura (settings, sessão, Markdown, temas, ícones,
-  fontes). Sem dependência do Wails; coberto por `store_test.go`.
-- `service.go` — bindings expostos ao frontend e diálogos nativos.
-- `frontend/src/app.ts` — abas, arquivos, sessão, pré-visualização e atalhos.
-- `frontend/src/themes.ts` — temas embutidos Graphite Sketch e Fluent.
-- `frontend/src/settings.ts` — tela de configurações.
-- `frontend/src/markdown.ts` — Markdown, KaTeX, Mermaid, wikilinks e sanitização.
-
-## Limitações conhecidas
-
-- Tabelas são renderizadas, mas ainda não têm edição interativa célula a
-  célula.
-- A visualização de imagens usa apenas arquivos locais relativos à pasta do
-  documento; URL remotas são bloqueadas de propósito.
-- O instalador e os binários não são assinados digitalmente.
+---
 
 ## Licença
 
-[MIT](LICENSE) © 2026 DaviMGDev. Avisos de terceiros em
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE) © 2026 DaviMGDev. Avisos de bibliotecas de terceiros em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
