@@ -24,16 +24,34 @@
 
 ## Recursos principais
 
-- **Editor em blocos & Tabelas estilo planilha**
-  Edição direta por bloco, menu `/` (*slash commands*), seleção múltipla por retângulo com *auto-scroll*, arrastar-e-soltar, checkboxes clicáveis, cartões de **Frontmatter YAML** e tabelas interativas estilo Google Sheets (seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas). No **Modo Leitura (`Ctrl+3`)**, a edição e a seleção de blocos são desativadas mantendo o **Sumário (`Ctrl+\`)** acessível.
-- **Markdown rico & offline**
-  GitHub Flavored Markdown completo, suporte a **HTML embutido sanitizado e interativo** (`<details>/<summary>`, controles nativos e imagens locais ou remotas `https://` dentro de blocos HTML com `no-referrer` e CSP restritiva sem scripts externos), matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, *syntax highlighting* de alto contraste (incluindo `powershell`, `dockerfile` e aliases como `ps1`, `tsx`, `jsx`, `sh`, `yml`, `py`, `rs`) com botão **Copiar** nos modos Preview e Leitura, ligaduras tipográficas e **wikilinks** (`[[nota]]`).
-- **Produtividade**
-  **Paleta de Comandos** (`Ctrl+P` / `Ctrl+K`) com busca fuzzy sem acentos e *preview ao vivo*, **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) com suporte a regex, palavra inteira e Undo atômico, histórico **Desfazer/Refazer** por aba, **Auto-save** opcional, menu hambúrguer persistente (alterna modo, sumário, tema e auto-save sem fechar a cada clique; fecha no segundo clique ou ao clicar fora), animações sutis (respeitando `prefers-reduced-motion`) e até **40 abas acopladas** com restauração de sessão.
-- **Personalização total**
-  Dois temas embutidos (**Graphite** monocromático neobrutalista e **Fluent** inspirado no Windows 11 Mica), modos **Claro / Escuro / Sistema**, **cor primária (destaque)** customizável com contraste WCAG automático, além de importação de **temas (`.zip`)**, **pacotes de ícones (`.zip`)** e **fontes (`.ttf`, `.otf`, `.woff2`)**.
-- **CLI integrada no terminal**
-  Abra arquivos direto do PowerShell ou CMD com `graphite arquivo.md`.
+### Editor e blocos
+
+- **Edição por bloco** — clique para editar, arraste para reordenar e use `/` para inserir elementos.
+- **Seleção múltipla** — arraste em retângulo com *auto-scroll* para mover, copiar ou excluir vários blocos.
+- **Tabelas estilo planilha** — seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas.
+- **Checklists e Frontmatter** — checkboxes clicáveis sem abrir edição e cartões dobráveis de YAML.
+- **Três modos de visualização** — Preview em blocos (`Ctrl+1`), Fonte Markdown (`Ctrl+2`) e Leitura limpa (`Ctrl+3`) com **Sumário** (`Ctrl+\`) acessível.
+
+### Markdown, código e mídia
+
+- **GFM e HTML interativo** — GitHub Flavored Markdown completo e HTML embutido sanitizado (`<details>/<summary>`, controles nativos).
+- **Matemática e diagramas** — fórmulas **KaTeX** (`$...$` / `$$...$$`) e gráficos **Mermaid** renderizados offline.
+- **Realce de código** — *syntax highlighting* de alto contraste (`powershell`, `dockerfile`, `tsx`, `py`, `rs`, etc.), ligaduras e botão **Copiar**.
+- **Wikilinks e imagens** — links internos `[[nota]]` e imagens locais ou `https://` com `no-referrer` e CSP sem scripts externos.
+
+### Produtividade
+
+- **Paleta de Comandos** (`Ctrl+P`) — busca *fuzzy* sem acentos com *preview* ao vivo de temas e cores.
+- **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) — suporte a regex, palavra inteira, destaque nativo e Undo atômico.
+- **Abas e sessão** — até 40 abas acopladas, histórico Desfazer/Refazer por aba e **Auto-save** opcional.
+- **Menu rápido persistente** — alterne modo, sumário, tema e auto-save sem fechar o menu a cada clique.
+
+### Aparência e CLI
+
+- **Temas embutidos** — **Graphite** (monocromático neobrutalista) e **Fluent** (inspirado no Windows 11 Mica).
+- **Modo e cor primária** — Claro, Escuro ou Sistema, além de cor de destaque customizável com contraste WCAG automático.
+- **Extensível** — importe temas (`.zip`), pacotes de ícones (`.zip`) e fontes (`.ttf`, `.otf`, `.woff2`).
+- **CLI integrada** — abra arquivos direto do terminal com `graphite arquivo.md`.
 
 ---
 
@@ -185,7 +203,10 @@ wails3 build
 wails3 task windows:package INSTALL_SCOPE=user
 ```
 
-**Arquitetura resumida:** backend em Go (`main.go`, `store.go`, `service.go`, `cli_windows.go`) expondo persistência local e diálogos nativos via Wails v3 + WebView2, e frontend modular em TypeScript + Vite (`app.ts`, `blocks.ts`, `find.ts`, `palette.ts`, `menu.ts`, `settings.ts`, `themes.ts`, `markdown.ts`).
+### Arquitetura
+
+- **Backend (Go + Wails v3):** persistência local, diálogos nativos e CLI (`main.go`, `store.go`, `service.go`, `cli_windows.go`).
+- **Frontend (TypeScript + Vite):** editor em blocos, busca, paleta, menus e temas (`app.ts`, `blocks.ts`, `find.ts`, `palette.ts`, `menu.ts`, `settings.ts`, `themes.ts`, `markdown.ts`).
 
 ---
 
