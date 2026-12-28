@@ -1049,21 +1049,22 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         return;
       }
       const areaRect = editorArea.getBoundingClientRect();
+      const docScrollHeight = editorArea.scrollHeight;
+      const docScrollWidth = editorArea.scrollWidth;
       startX = e.clientX - areaRect.left + editorArea.scrollLeft;
       startY = e.clientY - areaRect.top + editorArea.scrollTop;
       draggingMarquee = false;
+      let lastClientX = e.clientX;
+      let lastClientY = e.clientY;
+      let rafId = 0;
+      let lastFrameTime = 0;
+      let ended = false;
 
-      const onMove = (me: PointerEvent): void => {
-        const curX = me.clientX - areaRect.left + editorArea.scrollLeft;
-        const curY = me.clientY - areaRect.top + editorArea.scrollTop;
-        if (!draggingMarquee && Math.hypot(curX - startX, curY - startY) >= 8) {
-          draggingMarquee = true;
-          window.getSelection()?.removeAllRanges();
-          marqueeEl = document.createElement("div");
-          marqueeEl.className = "marquee-box";
-          editorArea.appendChild(marqueeEl);
-        }
+      const updateMarquee = (): void => {
         if (!draggingMarquee || !marqueeEl) return;
+        const rect = editorArea.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(docScrollWidth, lastClientX - rect.left + editorArea.scrollLeft));
+        const curY = Math.max(0, Math.min(docScrollHeight, lastClientY - rect.top + editorArea.scrollTop));
         const left = Math.min(startX, curX);
         const top = Math.min(startY, curY);
         const width = Math.abs(curX - startX);
@@ -1078,8 +1079,8 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         const boxBottom = top + height;
         container.querySelectorAll<HTMLElement>(".md-block").forEach((el) => {
           const r = el.getBoundingClientRect();
-          const elLeft = r.left - areaRect.left + editorArea.scrollLeft;
-          const elTop = r.top - areaRect.top + editorArea.scrollTop;
+          const elLeft = r.left - rect.left + editorArea.scrollLeft;
+          const elTop = r.top - rect.top + editorArea.scrollTop;
           const elRight = elLeft + r.width;
           const elBottom = elTop + r.height;
           const intersects = !(elRight < left || elLeft > boxRight || elBottom < top || elTop > boxBottom);
@@ -1088,9 +1089,60 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         });
       };
 
+      const tickAutoScroll = (now: number): void => {
+        if (ended || !draggingMarquee) return;
+        const dt = lastFrameTime ? Math.min(48, now - lastFrameTime) / 16 : 1;
+        lastFrameTime = now;
+        const rect = editorArea.getBoundingClientRect();
+        const EDGE = 52;
+        let dy = 0;
+        if (lastClientY < rect.top + EDGE) {
+          const dist = rect.top + EDGE - lastClientY;
+          dy = -Math.max(4, Math.min(28, (dist / 90) * 26)) * dt;
+        } else if (lastClientY > rect.bottom - EDGE) {
+          const dist = lastClientY - (rect.bottom - EDGE);
+          dy = Math.max(4, Math.min(28, (dist / 90) * 26)) * dt;
+        }
+        if (dy !== 0) {
+          const maxScrollTop = Math.max(0, docScrollHeight - editorArea.clientHeight);
+          const nextTop = Math.max(0, Math.min(maxScrollTop, editorArea.scrollTop + dy));
+          if (Math.abs(nextTop - editorArea.scrollTop) >= 0.5) {
+            editorArea.scrollTop = nextTop;
+            updateMarquee();
+          }
+        }
+        rafId = window.requestAnimationFrame(tickAutoScroll);
+      };
+
+      const onMove = (me: PointerEvent): void => {
+        lastClientX = me.clientX;
+        lastClientY = me.clientY;
+        const rect = editorArea.getBoundingClientRect();
+        const curX = me.clientX - rect.left + editorArea.scrollLeft;
+        const curY = me.clientY - rect.top + editorArea.scrollTop;
+        if (!draggingMarquee && Math.hypot(curX - startX, curY - startY) >= 8) {
+          draggingMarquee = true;
+          window.getSelection()?.removeAllRanges();
+          marqueeEl = document.createElement("div");
+          marqueeEl.className = "marquee-box";
+          editorArea.appendChild(marqueeEl);
+          lastFrameTime = 0;
+          rafId = window.requestAnimationFrame(tickAutoScroll);
+        }
+        updateMarquee();
+      };
+
       const onUp = (): void => {
+        if (ended) return;
+        ended = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("blur", onUp);
         if (marqueeEl) {
           marqueeEl.remove();
           marqueeEl = null;
@@ -1103,10 +1155,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           });
           window.setTimeout(() => (suppressNextClick = false), 50);
         }
+        draggingMarquee = false;
       };
 
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("blur", onUp);
+      signal.addEventListener("abort", onUp, { once: true });
     },
     { signal },
   );
@@ -1525,8 +1581,17 @@ function createSpreadsheetTable(
       applySelectionUI();
       outer.focus({ preventScroll: true });
 
-      const onMove = (me: MouseEvent): void => {
-        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
+      const tableScroll = outer.querySelector<HTMLElement>(".obsidian-table-scroll");
+      let lastX = e.clientX;
+      let lastY = e.clientY;
+      let tblRaf = 0;
+      let tblEnded = false;
+
+      const updateCellAtPointer = (): void => {
+        const tblRect = table.getBoundingClientRect();
+        const clampedX = Math.max(tblRect.left + 2, Math.min(tblRect.right - 2, lastX));
+        const clampedY = Math.max(tblRect.top + 2, Math.min(tblRect.bottom - 2, lastY));
+        const hit = document.elementFromPoint(clampedX, clampedY) as HTMLElement | null;
         const cell = hit?.closest<HTMLElement>("th[data-c], td[data-c]");
         if (!cell || !table.contains(cell)) return;
         const nr = Number(cell.dataset.r);
@@ -1537,13 +1602,54 @@ function createSpreadsheetTable(
         }
       };
 
+      const tickTableScroll = (): void => {
+        if (tblEnded) return;
+        let scrolled = false;
+        const areaRect = editorArea.getBoundingClientRect();
+        if (lastY < areaRect.top + 44) {
+          const prev = editorArea.scrollTop;
+          editorArea.scrollTop = Math.max(0, prev - Math.min(20, (areaRect.top + 44 - lastY) * 0.4 + 4));
+          scrolled = editorArea.scrollTop !== prev;
+        } else if (lastY > areaRect.bottom - 44) {
+          const prev = editorArea.scrollTop;
+          editorArea.scrollTop += Math.min(20, (lastY - (areaRect.bottom - 44)) * 0.4 + 4);
+          scrolled = editorArea.scrollTop !== prev;
+        }
+        if (tableScroll) {
+          const sr = tableScroll.getBoundingClientRect();
+          if (lastX < sr.left + 36) {
+            const prev = tableScroll.scrollLeft;
+            tableScroll.scrollLeft = Math.max(0, prev - Math.min(20, (sr.left + 36 - lastX) * 0.4 + 4));
+            scrolled = scrolled || tableScroll.scrollLeft !== prev;
+          } else if (lastX > sr.right - 36) {
+            const prev = tableScroll.scrollLeft;
+            tableScroll.scrollLeft += Math.min(20, (lastX - (sr.right - 36)) * 0.4 + 4);
+            scrolled = scrolled || tableScroll.scrollLeft !== prev;
+          }
+        }
+        if (scrolled) updateCellAtPointer();
+        tblRaf = window.requestAnimationFrame(tickTableScroll);
+      };
+
+      const onMove = (me: MouseEvent): void => {
+        lastX = me.clientX;
+        lastY = me.clientY;
+        updateCellAtPointer();
+      };
+
       const onUp = (): void => {
+        if (tblEnded) return;
+        tblEnded = true;
+        if (tblRaf) window.cancelAnimationFrame(tblRaf);
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("blur", onUp);
       };
 
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
+      window.addEventListener("blur", onUp);
+      tblRaf = window.requestAnimationFrame(tickTableScroll);
     });
 
     el.addEventListener("dblclick", (e) => {
