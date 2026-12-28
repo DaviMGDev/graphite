@@ -554,6 +554,9 @@ export interface BlockEditorOptions {
   isCurrent: () => boolean;
   onChange: (nextSource: string) => void;
   onRenderBlock?: (el: HTMLElement) => void;
+  initialFocusIndex?: number;
+  initialCursorPos?: number;
+  triggerInitialInput?: boolean;
 }
 
 function autoResize(el: HTMLTextAreaElement): void {
@@ -586,6 +589,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
   if (blocks.length === 0) {
     blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
   }
+  let pendingTriggerInput = Boolean(opts.triggerInitialInput);
 
   let draggedIds = new Set<string>();
   let dragDropAfter = false;
@@ -775,6 +779,11 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           block.type = classifyBlock(ta.value, idx === 0);
           autoResize(ta);
         });
+
+        if (pendingTriggerInput && idx === opts.initialFocusIndex) {
+          pendingTriggerInput = false;
+          ta.dispatchEvent(new Event("input"));
+        }
 
         ta.addEventListener("keydown", (e) => {
           if (isSlashMenuOpen()) return;
@@ -1315,7 +1324,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     { signal },
   );
 
-  renderAll();
+  renderAll(opts.initialFocusIndex, opts.initialCursorPos);
 }
 
 // ---------- Google Sheets / Obsidian-Style Table (NO handle bars!) ----------

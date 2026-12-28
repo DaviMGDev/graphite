@@ -1002,6 +1002,7 @@ async function closeTab(id: string): Promise<boolean> {
   if (index < 0) return false;
   const wasActive = state.activeId === id;
   state.tabs.splice(index, 1);
+  dismissedEmptyTabs.delete(id);
 
   if (state.tabs.length === 0) {
     const blank = createUntitledTab();
@@ -1188,12 +1189,46 @@ async function commitRename(tab: Tab, rawBase: string): Promise<void> {
 
 // ---------- Preview rendering, images, links and wikilinks ----------
 
+const dismissedEmptyTabs = new Set<string>();
+let pendingBlockFocus: { index: number; cursor: number; triggerInput?: boolean } | null = null;
+
+function isShowingEmptyStartScreen(): boolean {
+  return state.viewMode !== "source" && Boolean(dom.previewArticle.querySelector(".empty-doc"));
+}
+
+function enterPreviewWriting(initialText = ""): void {
+  const tab = activeTab();
+  if (!tab) return;
+  dismissedEmptyTabs.add(tab.id);
+  if (state.viewMode !== "preview") {
+    state.viewMode = "preview";
+    applyViewMode();
+    updateStatus();
+    scheduleSessionSave();
+  }
+  if (initialText) {
+    pushUndoSnapshot(tab, tab.content);
+    tab.content = initialText;
+    syncDirty(tab);
+    if (dom.sourceEditor.value !== initialText) {
+      dom.sourceEditor.value = initialText;
+    }
+    updateStatus();
+    updateWindowTitle();
+    scheduleAutoSave(tab);
+    scheduleSessionSave();
+  }
+  pendingBlockFocus = { index: 0, cursor: initialText.length, triggerInput: initialText === "/" };
+  previewKey = "";
+  void renderPreview(true);
+}
+
 function emptyStateHtml(tab: Tab): string {
   const title = tab.path ? "Documento vazio" : "Comece a escrever";
   return `<div class="empty-doc">
     <div class="empty-doc-mark" aria-hidden="true">${iconSvg("logo")}</div>
     <h2 class="empty-doc-title">${title}</h2>
-    <p class="empty-doc-text">Escreva em Markdown e alterne para <strong>Visualizar</strong> para ver tabelas, matemática com KaTeX, diagramas Mermaid e links <code>[[assim]]</code>. Tudo funciona offline.</p>
+    <p class="empty-doc-text">Clique em qualquer lugar ou comece a digitar para escrever em blocos com Markdown, tabelas, matemática com KaTeX, diagramas Mermaid e links <code>[[assim]]</code>. Tudo funciona offline.</p>
     <div class="empty-doc-actions">
       <button type="button" class="btn btn-primary" data-preview-action="start-writing"><span>Escrever agora</span></button>
       <button type="button" class="btn" data-preview-action="open-files"><span>Abrir arquivo…</span></button>
@@ -1214,7 +1249,7 @@ async function renderPreview(force = false): Promise<void> {
   const generation = ++previewGeneration;
   const article = dom.previewArticle;
 
-  if (!tab.content.trim()) {
+  if (!tab.content.trim() && (state.viewMode !== "preview" || !dismissedEmptyTabs.has(tab.id))) {
     tab.outline = [];
     destroyBlockEditor();
   article.classList.remove("blocks-mode");
@@ -1225,6 +1260,8 @@ async function renderPreview(force = false): Promise<void> {
   }
 
   if (state.viewMode === "preview") {
+    const focusReq = pendingBlockFocus;
+    pendingBlockFocus = null;
     tab.outline = extractOutline(tab.content);
     if (state.sidebarPanel === "outline") renderSidebarPanels();
     await renderBlockEditor({
@@ -1233,6 +1270,9 @@ async function renderPreview(force = false): Promise<void> {
       mode: state.lastAppliedMode,
       generation,
       isCurrent: () => generation === previewGeneration && article.isConnected,
+      initialFocusIndex: focusReq?.index,
+      initialCursorPos: focusReq?.cursor,
+      triggerInitialInput: focusReq?.triggerInput,
       onRenderBlock: (el) => {
         el.querySelectorAll<HTMLImageElement>("img").forEach((img) => {
           loadPreviewImage(img, tab.path, generation);
@@ -1585,8 +1625,7 @@ function handlePreviewClick(event: MouseEvent): void {
     event.preventDefault();
     const action = actionEl.dataset.previewAction;
     if (action === "start-writing") {
-      setViewMode("source");
-      focusSourceEditor();
+      enterPreviewWriting();
     } else if (action === "open-files") {
       void openFromDialog();
     }
@@ -2714,6 +2753,35 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     }
     return;
   }
+
+  if (
+    !modifier &&
+    !event.altKey &&
+    !state.menuOpen &&
+    !isFindBarOpen() &&
+    !isCommandPaletteOpen() &&
+    isShowingEmptyStartScreen()
+  ) {
+    const activeEl = document.activeElement as HTMLElement | null;
+    const inControl =
+      activeEl &&
+      (activeEl.tagName === "TEXTAREA" ||
+        activeEl.tagName === "INPUT" ||
+        activeEl.isContentEditable ||
+        (activeEl.tagName === "BUTTON" && (event.key === " " || event.key === "Enter")));
+    if (!inControl) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        enterPreviewWriting("");
+        return;
+      }
+      if (event.key.length === 1) {
+        event.preventDefault();
+        enterPreviewWriting(event.key);
+        return;
+      }
+    }
+  }
   if (!modifier || event.altKey) return;
 
   const key = event.key.toLowerCase();
@@ -2888,6 +2956,12 @@ function wireEvents(): void {
   });
 
   dom.previewArticle.addEventListener("click", handlePreviewClick);
+  dom.viewPreview.addEventListener("click", (event) => {
+    if (!isShowingEmptyStartScreen()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("[data-preview-action], a, button, input, textarea, [contenteditable]")) return;
+    enterPreviewWriting();
+  });
 
   window.addEventListener("keydown", handleGlobalKeydown);
   // Prevent the WebView from navigating to files dropped onto the window.
@@ -3025,7 +3099,7 @@ async function boot(): Promise<void> {
       fonts,
       tabs: [],
       activeId: "",
-      viewMode: session.viewMode,
+      viewMode: "preview",
       sidebarOpen: session.sidebarOpen,
       sidebarPanel: session.sidebarPanel,
       folderFiles: [],
