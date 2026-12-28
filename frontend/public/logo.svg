@@ -1,45 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1E1E1E"/>
-      <stop offset="1" stop-color="#0E0E0E"/>
-    </linearGradient>
-    <linearGradient id="facetA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6B6B6B"/>
-      <stop offset="1" stop-color="#3F3F3F"/>
-    </linearGradient>
-    <linearGradient id="facetB" x1="0" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#4A4A4A"/>
-      <stop offset="1" stop-color="#262626"/>
-    </linearGradient>
-    <linearGradient id="facetC" x1="1" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#383838"/>
-      <stop offset="1" stop-color="#191919"/>
-    </linearGradient>
-    <linearGradient id="facetD" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8A8A8A"/>
-      <stop offset="1" stop-color="#525252"/>
-    </linearGradient>
-    <linearGradient id="facetE" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#2B2B2B"/>
-      <stop offset="1" stop-color="#141414"/>
-    </linearGradient>
-  </defs>
-  <rect x="28" y="28" width="968" height="968" rx="220" fill="url(#bg)" stroke="#333333" stroke-width="8"/>
-  <!-- Obsidian-inspired faceted dark graphite stone -->
-  <g stroke="#0C0C0C" stroke-width="6" stroke-linejoin="round">
-    <!-- Top-left bright facet -->
-    <polygon points="562,148 346,272 288,520 518,430" fill="url(#facetD)"/>
-    <!-- Top-right upper facet -->
-    <polygon points="562,148 518,430 734,376 680,224" fill="url(#facetA)"/>
-    <!-- Mid-left dark facet -->
-    <polygon points="288,520 264,704 446,876 518,430" fill="url(#facetB)"/>
-    <!-- Center-right shadow facet -->
-    <polygon points="518,430 446,876 708,768 734,376" fill="url(#facetC)"/>
-    <!-- Far-right steep facet -->
-    <polygon points="734,376 708,768 784,598" fill="url(#facetE)"/>
-  </g>
-  <!-- Crisp silver ridge highlight -->
-  <polyline points="346,272 562,148 518,430 446,876" fill="none" stroke="#B8B8B8" stroke-width="5" stroke-linejoin="round" opacity="0.55"/>
-  <line x1="288" y1="520" x2="518" y2="430" stroke="#9A9A9A" stroke-width="4" opacity="0.45"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254">
+<defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14161a"/><stop offset="1" stop-color="#3a3f48"/></linearGradient><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d2025"/><stop offset="1" stop-color="#4d535e"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2f36"/><stop offset="1" stop-color="#777f8c"/></linearGradient><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a929f"/><stop offset="1" stop-color="#353a43"/></linearGradient><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b4bcc8"/><stop offset="1" stop-color="#4a505b"/></linearGradient><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef1f5"/><stop offset="1" stop-color="#6f7784"/></linearGradient><filter id="grao" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="3" seed="4" result="n"/><feColorMatrix in="n" type="saturate" values="0"/><feComposite in2="SourceAlpha" operator="in" result="t"/><feBlend in="t" in2="SourceGraphic" mode="soft-light"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
+<rect x="69" y="76" width="1115" height="1092" rx="232" fill="#141413"/>
+<g transform="translate(626.5 622) scale(0.79) translate(-600 -600)" filter="url(#grao)">
+<path fill="url(#g0)" d="M150 634L156 619L379 337L813 204L1050 596L1040 836L891 977L864 990L340 996L199 894Z"/>
+<path fill="url(#g4)" d="M379 337L813 204L716 474L432 621Z"/>
+<path fill="url(#g5)" d="M813 204L1050 596L844 605L716 474Z"/>
+<path fill="url(#g2)" d="M156 619L379 337L432 621L393 846Z"/>
+<path fill="url(#g3)" d="M432 621L716 474L844 605L682 885L393 846Z"/>
+<path fill="url(#g4)" d="M844 605L1050 596L1040 836L682 885Z"/>
+<path fill="url(#g1)" d="M156 619L393 846L278 951L199 894L150 634Z"/>
+<path fill="url(#g2)" d="M682 885L1040 836L891 977Z"/>
+</g>
 </svg>

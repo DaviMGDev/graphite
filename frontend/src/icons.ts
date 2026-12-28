@@ -3,7 +3,7 @@
 // overdraw. Custom packs are imported (and sanitised) by the Go backend.
 
 export const ICON_PATHS = {
-  logo: '<polygon points="13.17,3.47 8.11,6.38 6.75,12.19 6.19,16.50 10.45,20.53 16.59,18.00 18.38,14.02 17.20,8.81 15.94,5.25" stroke-linejoin="round"/><path d="M13.17 3.47L12.14 10.08L10.45 20.53M6.75 12.19L12.14 10.08L17.20 8.81L16.59 18.00" opacity=".68" stroke-linejoin="round"/>',
+  logo: '<path d="M3 12.68L3.12 12.38L7.58 6.74L16.26 4.08L21 11.92L20.8 16.72L17.82 19.54L17.28 19.8L6.8 19.92L3.98 17.88Z" stroke-linejoin="round"/><path d="M7.58 6.74L8.64 12.42L14.32 9.48L16.26 4.08M14.32 9.48L16.88 12.1L21 11.92M16.88 12.1L13.64 17.7L20.8 16.72M13.64 17.7L7.86 16.92L8.64 12.42M13.64 17.7L17.82 19.54M3.12 12.38L7.86 16.92L5.56 19.02" opacity=".72" stroke-linejoin="round"/>',
   "new-file": '<path d="M14 3.5H7A2 2 0 0 0 5 5.5v13A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/><path d="M12 11.5v6M9 14.5h6"/>',
   open: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1"/><path d="M4 9.5h16.2a1 1 0 0 1 1 1.2l-1.6 7.1a2 2 0 0 1-2 1.6H6a2 2 0 0 1-2-2z"/>',
   save: '<path d="M5 3.5h11l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v5h8v-5"/><path d="M7 13.5h10V20H7z"/>',
