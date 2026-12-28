@@ -123,7 +123,7 @@ const GRAPHITE_CSS = `
 .markdown-body th { background: var(--bg-hover); font-family: var(--font-hand, var(--font-ui)); }
 .markdown-body th, .markdown-body td { border-color: var(--border); }
 .markdown-body tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-hover) 35%, transparent); }
-.markdown-body hr { border: none; height: 2px; background: repeating-linear-gradient(90deg, var(--border-strong) 0 9px, transparent 9px 15px); margin: 2em 0; }
+.markdown-body hr { border: none; height: 2px; background: repeating-linear-gradient(90deg, var(--border-strong) 0 9px, transparent 9px 15px); margin: 1.25em 0; }
 .markdown-body .wikilink { text-decoration: none; border-bottom: 1.7px dashed var(--accent); color: var(--accent); }
 .markdown-body .wikilink.unresolved { opacity: .82; border-bottom-style: dotted; }
 .markdown-body img { border: 1.5px solid var(--border-strong); border-radius: 8px 5px 9px 6px / 6px 8px 5px 9px; box-shadow: var(--shadow-sm); padding: 3px; background: var(--bg-elevated); }
@@ -132,7 +132,7 @@ const GRAPHITE_CSS = `
 .markdown-body .task-checkbox { accent-color: var(--accent); }
 .markdown-body .image-missing { border: 1.5px dashed var(--border-strong); border-radius: 8px 12px 9px 11px; }
 .toast { background: var(--bg-elevated); }
-.source-editor { background-color: var(--bg-editor); background-image: linear-gradient(90deg, transparent 0, transparent 3.2rem, var(--border) 3.2rem, var(--border) 3.3rem, transparent 3.3rem); }
+.source-editor { background: transparent; }
 `;
 
 const GRAPHITE_DARK_TOKENS: Record<string, string> = {
