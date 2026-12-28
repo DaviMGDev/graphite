@@ -131,6 +131,15 @@ function renderAppearance(ctx: SettingsContext): string {
           ${activeTheme.builtin ? "" : `<button type="button" class="btn btn-danger" data-settings-action="delete-theme" data-theme-id="${escapeHtml(activeTheme.id)}" data-focus-key="delete-theme" data-icon="trash"><span>Remover tema importado</span></button>`}
         </div>
       </div>
+      <div class="settings-inline">
+        <div class="field-group">
+          <span class="field-label">Salvamento automático (Auto-save)</span>
+          <span class="settings-hint" style="margin:0">Salva automaticamente arquivos já existentes em disco ao editar. Rascunhos novos continuam exigindo Ctrl+S.</span>
+        </div>
+        <button type="button" class="btn ${ctx.settings.autoSave ? "btn-primary" : ""}" data-settings-action="toggle-auto-save" aria-pressed="${Boolean(ctx.settings.autoSave)}">
+          <span>${ctx.settings.autoSave ? "Ligado" : "Desligado"}</span>
+        </button>
+      </div>
       <p class="settings-hint">Temas importados ficam em <code>%APPDATA%\\Graphite\\themes</code>. O CSS do pacote é limitado ao próprio tema e não pode carregar recursos remotos.</p>
       <details class="settings-details">
         <summary>Formato de um pacote de tema (.zip)</summary>
@@ -440,6 +449,13 @@ async function handleSettingsClick(event: MouseEvent): Promise<void> {
           renderSettings();
         });
       }
+      break;
+    }
+    case "toggle-auto-save": {
+      await runAction(async () => {
+        await hooks.updateSettings({ autoSave: !ctx.settings.autoSave });
+        renderSettings();
+      });
       break;
     }
     case "select-mode": {

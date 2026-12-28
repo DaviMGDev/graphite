@@ -90,6 +90,7 @@ export interface Settings {
     "fontMono": string;
     "ligatures": boolean;
     "inlineTitle": boolean;
+    "autoSave": boolean;
     "recentFiles": string[] | null;
 }
 

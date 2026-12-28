@@ -8,127 +8,120 @@
   </head>
   <body>
     <div id="app" class="app-shell">
-      <div class="app-body">
-        <!-- ==================== SIDEBAR UNIFICADA ==================== -->
-        <aside class="sidebar" id="sidebar" aria-label="Painel lateral">
-          <div class="sidebar-top">
+      <!-- ==================== BARRA SUPERIOR (TABS + CONTROLES NATIVOS WINDOWS 11) ==================== -->
+      <header class="titlebar" id="headerbar" role="banner">
+        <div class="titlebar-left">
+          <button
+            type="button"
+            class="brand-toggle-btn"
+            id="btn-sidebar"
+            aria-label="Mostrar ou ocultar painel de arquivos"
+            aria-pressed="true"
+            title="Arquivos (Ctrl+\)"
+          >
+            <span class="graphite-logo" data-icon="logo" aria-hidden="true"></span>
+            <span class="sidebar-hover-icon" data-icon="sidebar" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="titlebar-tabs" role="region" aria-label="Abas abertas">
+          <div class="tab-strip" id="tab-strip" role="tablist"></div>
+          <button type="button" class="tab-add-btn" id="btn-new-tab" title="Nova aba (Ctrl+N)" aria-label="Nova aba">+</button>
+        </div>
+
+        <div class="titlebar-right">
+          <button
+            type="button"
+            class="icon-btn titlebar-icon-btn"
+            id="btn-outline-sidebar"
+            data-icon="outline"
+            aria-label="Mostrar ou ocultar sumário"
+            aria-pressed="false"
+            title="Sumário (Ctrl+Shift+O)"
+          ></button>
+          <div class="menu-anchor">
             <button
               type="button"
-              class="brand-toggle-btn"
-              id="btn-sidebar"
-              aria-label="Expandir ou recolher barra lateral"
-              aria-pressed="true"
-              title="Expandir/recolher barra lateral (Ctrl+\)"
-            >
-              <span class="graphite-logo" data-icon="logo" aria-hidden="true"></span>
-              <span class="sidebar-hover-icon" data-icon="sidebar" aria-hidden="true"></span>
-            </button>
-            <span class="brand-name">Graphite</span>
+              class="icon-btn titlebar-icon-btn"
+              id="btn-menu"
+              data-icon="menu"
+              title="Menu"
+              aria-label="Menu do aplicativo"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            ></button>
+            <div class="hamburger-dropdown dropdown-menu" id="menu-dropdown" role="menu" aria-label="Menu do aplicativo" hidden></div>
           </div>
-
-          <div class="sidebar-switcher" role="tablist" aria-label="Painéis">
-            <button type="button" class="switcher-btn active" data-panel="tabs" role="tab" aria-selected="true" title="Abas">
-              <span data-icon="tabs" aria-hidden="true"></span>
-              <span class="switcher-label">Abas</span>
+          <div class="win-controls" aria-label="Controles da janela">
+            <button type="button" class="win-ctrl" id="btn-win-min" title="Minimizar" aria-label="Minimizar">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <line x1="0" y1="5" x2="10" y2="5" />
+              </svg>
             </button>
-            <button type="button" class="switcher-btn" data-panel="files" role="tab" aria-selected="false" title="Arquivos">
-              <span data-icon="files" aria-hidden="true"></span>
-              <span class="switcher-label">Arquivos</span>
+            <button type="button" class="win-ctrl" id="btn-win-max" title="Maximizar / Restaurar" aria-label="Maximizar ou restaurar">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <rect x="0.5" y="0.5" width="9" height="9" />
+              </svg>
             </button>
-            <button type="button" class="switcher-btn" data-panel="outline" role="tab" aria-selected="false" title="Sumário">
-              <span data-icon="outline" aria-hidden="true"></span>
-              <span class="switcher-label">Sumário</span>
+            <button type="button" class="win-ctrl close" id="btn-win-close" title="Fechar" aria-label="Fechar">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <line x1="0" y1="0" x2="10" y2="10" />
+                <line x1="10" y1="0" x2="0" y2="10" />
+              </svg>
             </button>
           </div>
+        </div>
+      </header>
 
-          <div class="sidebar-content sidebar-body">
-            <div class="panel" id="panel-tabs" role="tabpanel" aria-label="Abas abertas"></div>
-            <div class="panel" id="panel-files" role="tabpanel" aria-label="Arquivos" hidden></div>
-            <div class="panel" id="panel-outline" role="tabpanel" aria-label="Estrutura do documento" hidden></div>
-          </div>
-
-          <div class="sidebar-footer">
-            <button type="button" class="sidebar-settings-btn" id="btn-settings" title="Configurações (Ctrl+,)" aria-label="Configurações">
-              <span data-icon="settings" aria-hidden="true"></span>
-              <span class="settings-label">Configurações</span>
-            </button>
+      <div class="app-body">
+        <!-- ==================== SIDEBAR ESQUERDA (ARQUIVOS) ==================== -->
+        <aside class="sidebar sidebar-left" id="sidebar" aria-label="Arquivos">
+          <div class="sidebar-inner sidebar-body">
+            <div class="panel" id="panel-files" role="region" aria-label="Arquivos e recentes"></div>
           </div>
         </aside>
 
-        <!-- ==================== COLUNA DIREITA (BARRA EXTERNA + FOLHA DO EDITOR) ==================== -->
-        <div class="main-column">
-          <header class="headerbar" id="headerbar" role="banner">
-            <div class="header-left">
-              <span id="window-doc-label" class="active-filename">Sem título</span>
-              <span id="dirty-dot" class="dirty-dot" aria-label="Alterações não salvas" title="Alterações não salvas"></span>
-            </div>
-            <div class="header-right">
-              <button
-                type="button"
-                class="icon-btn"
-                id="btn-menu"
-                data-icon="menu"
-                title="Menu"
-                aria-label="Menu do aplicativo"
-                aria-haspopup="menu"
-                aria-expanded="false"
-              ></button>
-              <div class="hamburger-dropdown dropdown-menu" id="menu-dropdown" role="menu" aria-label="Menu do aplicativo" hidden></div>
-              <div class="win-controls" aria-label="Controles da janela">
-                <button type="button" class="win-ctrl" id="btn-win-min" title="Minimizar" aria-label="Minimizar">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <line x1="0" y1="5" x2="10" y2="5" />
-                  </svg>
-                </button>
-                <button type="button" class="win-ctrl" id="btn-win-max" title="Maximizar / Restaurar" aria-label="Maximizar ou restaurar">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <rect x="0.5" y="0.5" width="9" height="9" />
-                  </svg>
-                </button>
-                <button type="button" class="win-ctrl close" id="btn-win-close" title="Fechar" aria-label="Fechar">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
-                    <line x1="0" y1="0" x2="10" y2="10" />
-                    <line x1="10" y1="0" x2="0" y2="10" />
-                  </svg>
-                </button>
+        <!-- ==================== FOLHA PRINCIPAL DO EDITOR ==================== -->
+        <div class="main-pane">
+          <main class="editor-area" id="editorArea" role="main">
+            <div class="editor-container" id="editorContainer">
+              <div class="doc-header" id="doc-header">
+                <h1
+                  class="doc-title doc-inline-title"
+                  id="doc-title"
+                  contenteditable="plaintext-only"
+                  spellcheck="false"
+                  role="textbox"
+                  aria-label="Nome do documento"
+                  title="Clique para renomear"
+                ></h1>
+                <span class="doc-subtitle" id="doc-subtitle" hidden></span>
+              </div>
+              <div class="view preview" id="view-preview" tabindex="-1">
+                <article class="markdown-body" id="preview-article"></article>
+              </div>
+              <div class="view source" id="view-source" hidden>
+                <textarea
+                  id="source-editor"
+                  class="source-editor"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  autocorrect="off"
+                  wrap="soft"
+                  aria-label="Editor de Markdown"
+                ></textarea>
               </div>
             </div>
-          </header>
-
-          <div class="main-pane">
-            <main class="editor-area" id="editorArea" role="main">
-              <div class="editor-container" id="editorContainer">
-                <div class="doc-header" id="doc-header">
-                  <h1
-                    class="doc-title doc-inline-title"
-                    id="doc-title"
-                    contenteditable="plaintext-only"
-                    spellcheck="false"
-                    role="textbox"
-                    aria-label="Nome do documento"
-                    title="Clique para renomear"
-                  ></h1>
-                  <span class="doc-subtitle" id="doc-subtitle" hidden></span>
-                </div>
-                <div class="view preview" id="view-preview" tabindex="-1">
-                  <article class="markdown-body" id="preview-article"></article>
-                </div>
-                <div class="view source" id="view-source" hidden>
-                  <textarea
-                    id="source-editor"
-                    class="source-editor"
-                    spellcheck="false"
-                    autocapitalize="off"
-                    autocomplete="off"
-                    autocorrect="off"
-                    wrap="soft"
-                    aria-label="Editor de Markdown"
-                  ></textarea>
-                </div>
-              </div>
-            </main>
-          </div>
+          </main>
         </div>
+
+        <!-- ==================== SIDEBAR DIREITA (SUMÁRIO) ==================== -->
+        <aside class="sidebar sidebar-right collapsed" id="sidebar-right" aria-label="Sumário">
+          <div class="sidebar-inner sidebar-outline-body">
+            <div class="panel" id="panel-outline" role="region" aria-label="Estrutura do documento"></div>
+          </div>
+        </aside>
       </div>
 
       <!-- ==================== STATUS BAR / FOOTER ==================== -->

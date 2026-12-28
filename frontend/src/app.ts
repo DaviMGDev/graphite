@@ -37,6 +37,8 @@ import {
   countWords,
   dirname,
   errorMessage,
+  formatDisplayDir,
+  formatDisplayPath,
   normalizePathKey,
   prefersReducedMotion,
   stripExtension,
@@ -78,8 +80,11 @@ interface AppState {
 interface DomRefs {
   app: HTMLElement;
   sidebar: HTMLElement;
+  sidebarRight: HTMLElement;
   sidebarBody: HTMLElement;
-  panelTabs: HTMLElement;
+  tabStrip: HTMLElement;
+  btnNewTab: HTMLButtonElement;
+  btnOutlineSidebar: HTMLButtonElement;
   panelFiles: HTMLElement;
   panelOutline: HTMLElement;
   docHeader: HTMLElement;
@@ -89,11 +94,8 @@ interface DomRefs {
   previewArticle: HTMLElement;
   viewSource: HTMLElement;
   sourceEditor: HTMLTextAreaElement;
-  docLabel: HTMLElement;
-  dirtyDot: HTMLElement;
   btnSidebar: HTMLButtonElement;
   btnMenu: HTMLButtonElement;
-  btnSettings: HTMLButtonElement;
   menuDropdown: HTMLElement;
   statusState: HTMLElement;
   statusPath: HTMLElement;
@@ -133,12 +135,18 @@ function requireElement<T extends HTMLElement>(id: string): T {
   return node as T;
 }
 
+let autoSaveTimer = 0;
+let outlineSidebarOpen = false;
+
 function initDom(): void {
   dom = {
     app: requireElement("app"),
     sidebar: requireElement("sidebar"),
+    sidebarRight: requireElement("sidebar-right"),
     sidebarBody: document.querySelector<HTMLElement>(".sidebar-body") ?? requireElement("sidebar"),
-    panelTabs: requireElement("panel-tabs"),
+    tabStrip: requireElement("tab-strip"),
+    btnNewTab: requireElement("btn-new-tab"),
+    btnOutlineSidebar: requireElement("btn-outline-sidebar"),
     panelFiles: requireElement("panel-files"),
     panelOutline: requireElement("panel-outline"),
     docHeader: requireElement("doc-header"),
@@ -148,11 +156,8 @@ function initDom(): void {
     previewArticle: requireElement("preview-article"),
     viewSource: requireElement("view-source"),
     sourceEditor: requireElement<HTMLTextAreaElement>("source-editor"),
-    docLabel: requireElement("window-doc-label"),
-    dirtyDot: requireElement("dirty-dot"),
     btnSidebar: requireElement("btn-sidebar"),
     btnMenu: requireElement("btn-menu"),
-    btnSettings: requireElement("btn-settings"),
     menuDropdown: requireElement("menu-dropdown"),
     statusState: requireElement("status-state"),
     statusPath: requireElement("status-path"),
@@ -1186,7 +1191,8 @@ async function renderPreview(force = false): Promise<void> {
         }
         updateStatus();
         updateWindowTitle();
-        if (state.sidebarPanel === "outline") renderSidebarPanels();
+        scheduleAutoSave(current);
+        if (state.sidebarPanel === "outline" || outlineSidebarOpen) renderSidebarPanels();
         scheduleSessionSave();
       },
     });
@@ -1575,11 +1581,33 @@ async function goToHeading(id: string): Promise<void> {
 
 // ---------- Rendering ----------
 
+function scheduleAutoSave(tab: Tab): void {
+  if (!state.settings.autoSave || !tab.path) return;
+  window.clearTimeout(autoSaveTimer);
+  const tabId = tab.id;
+  autoSaveTimer = window.setTimeout(() => {
+    const current = state.tabs.find((t) => t.id === tabId);
+    if (!current || !current.dirty || !current.path || !state.settings.autoSave) return;
+    void saveTab(current);
+  }, 900);
+}
+
 function updateSidebarVisibility(): void {
   dom.app.classList.toggle("sidebar-hidden", !state.sidebarOpen);
-  dom.sidebar.classList.toggle("compact", !state.sidebarOpen);
+  dom.sidebar.classList.toggle("collapsed", !state.sidebarOpen);
   dom.btnSidebar.setAttribute("aria-pressed", String(state.sidebarOpen));
-  dom.btnSidebar.title = state.sidebarOpen ? "Recolher barra lateral (Ctrl+\\)" : "Expandir barra lateral (Ctrl+\\)";
+  dom.btnSidebar.title = state.sidebarOpen ? "Ocultar arquivos (Ctrl+\\)" : "Mostrar arquivos (Ctrl+\\)";
+
+  dom.sidebarRight.classList.toggle("collapsed", !outlineSidebarOpen);
+  dom.btnOutlineSidebar.setAttribute("aria-pressed", String(outlineSidebarOpen));
+  dom.btnOutlineSidebar.classList.toggle("active", outlineSidebarOpen);
+  dom.btnOutlineSidebar.title = outlineSidebarOpen ? "Ocultar sumário (Ctrl+Shift+O)" : "Mostrar sumário (Ctrl+Shift+O)";
+}
+
+function toggleOutlineSidebar(): void {
+  outlineSidebarOpen = !outlineSidebarOpen;
+  updateSidebarVisibility();
+  if (outlineSidebarOpen) renderSidebarPanels();
 }
 
 function applyViewMode(): void {
@@ -1610,45 +1638,27 @@ function setViewMode(mode: ViewMode, focus = true): void {
 }
 
 function renderDocLabel(): void {
-  // The open tabs are listed in the sidebar (panel "Abas"); the top bar only
-  // shows the active document name.
-  dom.docLabel.textContent = activeTab()?.title || "Sem título";
+  dom.tabStrip.innerHTML = state.tabs
+    .map((tab) => {
+      const active = tab.id === state.activeId;
+      const title = escapeHtml(tab.title || "Sem título");
+      const dirty = tab.dirty ? `<span class="tab-dirty-dot" title="Alterações não salvas" aria-hidden="true"></span>` : "";
+      return `<div class="top-tab${active ? " active" : ""}" role="tab" aria-selected="${active}" data-top-tab-id="${tab.id}" title="${escapeHtml(formatDisplayPath(tab.path) || tab.title)}">
+        ${dirty}
+        <span class="top-tab-title">${title}</span>
+        <button type="button" class="top-tab-close" data-close-tab-id="${tab.id}" aria-label="Fechar aba ${title}" title="Fechar aba">×</button>
+      </div>`;
+    })
+    .join("");
 }
 
 function syncSidebarTabs(): void {
-  dom.panelTabs.hidden = state.sidebarPanel !== "tabs";
-  dom.panelFiles.hidden = state.sidebarPanel !== "files";
-  dom.panelOutline.hidden = state.sidebarPanel !== "outline";
-  dom.sidebar.querySelectorAll<HTMLButtonElement>(".switcher-btn").forEach((button) => {
-    const selected = button.dataset.panel === state.sidebarPanel;
-    button.classList.toggle("active", selected);
-    button.setAttribute("aria-selected", String(selected));
-    button.tabIndex = selected ? 0 : -1;
-  });
+  dom.panelFiles.hidden = false;
+  dom.panelOutline.hidden = false;
 }
 
 function renderSidebarPanels(): void {
   const active = activeTab();
-
-  // --- Open tabs + recents ---
-  const openHtml = state.tabs
-    .map((tab) => {
-      const isActive = tab.id === state.activeId;
-      const title = escapeHtml(tab.title || "Sem título");
-      const sub = escapeHtml(tab.path || (tab.dirty ? "Rascunho não salvo" : "Novo documento"));
-      const dirty = tab.dirty ? `<span class="dirty-dot" title="Alterações não salvas" aria-hidden="true"></span>` : "";
-      return `<div class="list-item-row${isActive ? " active" : ""}">
-        <button type="button" class="list-item-main-btn" data-panel-tab-id="${tab.id}" title="${escapeHtml(tab.path || tab.title)}">
-          <span class="list-item-icon" data-icon="file-text"></span>
-          <span class="list-item-main">
-            <span class="list-item-title">${dirty}<span class="list-item-label">${title}</span></span>
-            <span class="list-item-sub">${sub}</span>
-          </span>
-        </button>
-        <button type="button" class="icon-btn icon-btn-plain list-item-close" data-close-tab-id="${tab.id}" aria-label="Fechar aba ${title}" title="Fechar aba" data-icon="close"></button>
-      </div>`;
-    })
-    .join("");
 
   const recents = state.settings.recentFiles ?? [];
   const recentsHtml =
@@ -1660,32 +1670,21 @@ function renderSidebarPanels(): void {
               <span class="list-item-icon" data-icon="open"></span>
               <span class="list-item-main">
                 <span class="list-item-title">${escapeHtml(basename(path))}</span>
-                <span class="list-item-sub">${escapeHtml(dirname(path) || path)}</span>
+                <span class="list-item-sub">${escapeHtml(formatDisplayDir(path))}</span>
               </span>
             </button>`,
           )
           .join("");
 
-  dom.panelTabs.innerHTML = `
-    <div class="panel-heading">
-      <span>Abas abertas <span class="panel-count">${state.tabs.length}</span></span>
-      <button type="button" class="icon-btn icon-btn-plain panel-heading-btn" data-panel-action="new-tab" title="Nova aba (Ctrl+N)" aria-label="Nova aba" data-icon="plus"></button>
-    </div>
-    <div class="panel-list" role="list">${openHtml}</div>
-    <div class="panel-heading panel-heading-spaced">
-      <span>Recentes <span class="panel-count">${recents.length}</span></span>
-      ${recents.length > 0 ? `<button type="button" class="panel-link-btn" data-panel-action="clear-recents" title="Limpar lista de recentes">Limpar</button>` : ""}
-    </div>
-    <div class="panel-list">${recentsHtml}</div>`;
-
-  // --- Folder files ---
+  // --- Folder files + Recents ---
   const activeDir = active ? active.doc?.dir || (active.path ? dirname(active.path) : "") : "";
+  const activeDirLabel = active?.path ? formatDisplayDir(active.path) : "";
   let filesHtml: string;
   if (!active || !active.path || !activeDir) {
     filesHtml = `
-      <div class="panel-heading"><span>Arquivos da pasta</span></div>
+      <div class="panel-heading"><span>Arquivos</span></div>
       <div class="panel-empty">
-        <span>Salve o documento para ver os outros arquivos Markdown da pasta dele.</span>
+        <span>Salve o documento para ver os outros arquivos Markdown da pasta.</span>
         <button type="button" class="btn btn-ghost" data-panel-action="open-files" data-icon="open"><span>Abrir arquivo…</span></button>
       </div>`;
   } else {
@@ -1702,26 +1701,31 @@ function renderSidebarPanels(): void {
       .join("");
     filesHtml = `
       <div class="panel-heading">
-        <span>Arquivos da pasta <span class="panel-count">${state.folderFiles.length}</span></span>
+        <span>${escapeHtml(activeDirLabel || "Arquivos")} <span class="panel-count">${state.folderFiles.length}</span></span>
         <button type="button" class="icon-btn icon-btn-plain panel-heading-btn" data-panel-action="refresh-files" title="Atualizar lista" aria-label="Atualizar lista de arquivos" data-icon="refresh"></button>
       </div>
-      <p class="panel-path" title="${escapeHtml(dir)}">${escapeHtml(dir)}</p>
-      <div class="panel-list" role="list">
-        ${list || `<p class="panel-empty">${state.folderLoading ? "Carregando arquivos…" : "Nenhum arquivo Markdown encontrado nesta pasta."}</p>`}
+      <div class="panel-list" role="list" title="${escapeHtml(dir)}">
+        ${list || `<p class="panel-empty">${state.folderLoading ? "Carregando…" : "Nenhum arquivo Markdown encontrado."}</p>`}
       </div>`;
   }
-  dom.panelFiles.innerHTML = filesHtml;
+  dom.panelFiles.innerHTML = `
+    ${filesHtml}
+    <div class="panel-heading panel-heading-spaced">
+      <span>Recentes <span class="panel-count">${recents.length}</span></span>
+      ${recents.length > 0 ? `<button type="button" class="panel-link-btn" data-panel-action="clear-recents" title="Limpar lista de recentes">Limpar</button>` : ""}
+    </div>
+    <div class="panel-list">${recentsHtml}</div>`;
 
   // --- Outline ---
   let outlineHtml: string;
   if (!active) {
-    outlineHtml = `<div class="panel-heading"><span>Estrutura do documento</span></div><p class="panel-empty">Nenhum documento aberto.</p>`;
+    outlineHtml = `<div class="panel-heading"><span>Sumário</span></div><p class="panel-empty">Nenhum documento aberto.</p>`;
   } else if (!active.content.trim()) {
-    outlineHtml = `<div class="panel-heading"><span>Estrutura do documento</span></div><p class="panel-empty">O documento está vazio. Use títulos como <code># Título</code> para montar a estrutura.</p>`;
+    outlineHtml = `<div class="panel-heading"><span>Sumário</span></div><p class="panel-empty">Use títulos como <code># Título</code> para montar o sumário.</p>`;
   } else if (active.outline.length === 0) {
-    outlineHtml = `<div class="panel-heading"><span>Estrutura do documento</span></div><p class="panel-empty">Nenhum título encontrado. Use <code>#</code>, <code>##</code> ou <code>###</code> para criar seções.</p>`;
+    outlineHtml = `<div class="panel-heading"><span>Sumário</span></div><p class="panel-empty">Nenhum título encontrado.</p>`;
   } else {
-    outlineHtml = `<div class="panel-heading"><span>Estrutura do documento <span class="panel-count">${active.outline.length}</span></span></div>
+    outlineHtml = `<div class="panel-heading"><span>Sumário <span class="panel-count">${active.outline.length}</span></span></div>
       <div class="panel-list outline-list">${active.outline
         .map(
           (item) =>
@@ -1731,7 +1735,6 @@ function renderSidebarPanels(): void {
   }
   dom.panelOutline.innerHTML = outlineHtml;
 
-  hydrateIcons(dom.panelTabs);
   hydrateIcons(dom.panelFiles);
   hydrateIcons(dom.panelOutline);
   syncSidebarTabs();
@@ -1762,8 +1765,7 @@ function updateModeButton(): void {
 }
 
 function updateDirtyDot(): void {
-  const tab = activeTab();
-  dom.dirtyDot.classList.toggle("visible", Boolean(tab?.dirty));
+  renderDocLabel();
 }
 
 function updateWindowTitle(): void {
@@ -1804,7 +1806,7 @@ function updateStatus(): void {
   }
   dom.statusState.textContent = text;
   dom.statusState.dataset.kind = kind;
-  dom.statusPath.textContent = tab.path || tab.title || "Sem título";
+  dom.statusPath.textContent = tab.path ? formatDisplayPath(tab.path) : tab.title || "Sem título";
   dom.statusPath.title = tab.path || "Documento ainda não salvo em disco";
 
   const words = countWords(tab.content);
@@ -1894,6 +1896,7 @@ function buildMenuHtml(): string {
   html += menuItemHtml("import-icon-pack", "Importar pacote de ícones…", "icons");
   html += menuItemHtml("import-font", "Importar fonte…", "type");
   html += `<div class="menu-sep" role="separator"></div>`;
+  html += menuItemHtml("toggle-auto-save", `Auto-save: ${state.settings.autoSave ? "Ligado" : "Desligado"}`, "save");
   html += menuItemHtml("toggle-mode", `Alternar para modo ${targetMode}`, modeIcon, "", !bothModes);
   html += menuItemHtml("settings", "Configurações…", "settings", "Ctrl+,");
 
@@ -2006,6 +2009,10 @@ function handleMenuClick(event: MouseEvent): void {
   closeMenu(false);
   if (path) {
     void openPath(path, { fromRecent: true });
+    return;
+  }
+  if (action === "toggle-auto-save") {
+    void updateSettings({ autoSave: !state.settings.autoSave }).catch(toastError);
     return;
   }
   if (action === "palette") {
@@ -2156,6 +2163,10 @@ function toggleSidebar(): void {
 }
 
 function handlePanelAction(action: string): void {
+  if (action === "toggle-auto-save") {
+    void updateSettings({ autoSave: !state.settings.autoSave }).catch(toastError);
+    return;
+  }
   if (action === "palette") {
     openPalette();
     return;
@@ -2376,7 +2387,23 @@ function wireEvents(): void {
   if (eventsWired) return;
 
   dom.btnSidebar.addEventListener("click", () => toggleSidebar());
-  dom.btnSettings.addEventListener("click", () => openSettings());
+  dom.btnOutlineSidebar.addEventListener("click", () => toggleOutlineSidebar());
+  dom.btnNewTab.addEventListener("click", () => newTab());
+  dom.tabStrip.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    const closeBtn = target.closest<HTMLElement>("[data-close-tab-id]");
+    if (closeBtn) {
+      event.stopPropagation();
+      void closeTab(closeBtn.dataset.closeTabId ?? "");
+      return;
+    }
+    const tabEl = target.closest<HTMLElement>("[data-top-tab-id]");
+    if (tabEl) {
+      activateTab(tabEl.dataset.topTabId ?? "", state.viewMode === "source" ? "editor" : "none");
+    }
+  });
+  dom.sidebarRight.addEventListener("click", handleSidebarClick);
   dom.btnMenu.addEventListener("click", (event) => {
     event.stopPropagation();
     toggleMenu();
@@ -2512,6 +2539,7 @@ function normalizeSettings(raw: Settings | null | undefined): Settings {
     fontMono: typeof value.fontMono === "string" ? value.fontMono : "",
     ligatures: value.ligatures !== false,
     inlineTitle: value.inlineTitle !== false,
+    autoSave: value.autoSave === true,
     recentFiles: cleanRecents(value.recentFiles ?? []),
   };
 }

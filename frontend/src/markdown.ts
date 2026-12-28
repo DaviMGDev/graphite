@@ -201,9 +201,8 @@ function taskListRule(state: any): void {
     const match = /^\[([ xX])\]\s+/.exec(first.content);
     if (!match) continue;
     first.content = first.content.slice(match[0].length);
-    const box = new state.Token("html_inline", "", 0);
-    const checked = match[1].toLowerCase() === "x" ? " checked" : "";
-    box.content = `<input type="checkbox" class="task-checkbox" disabled${checked}> `;
+    const box = new state.Token("task_checkbox", "", 0);
+    box.meta = { checked: match[1].toLowerCase() === "x" };
     token.children.unshift(box);
     // Mark the list item for styling.
     prevPrev.attrJoin("class", "task-item");
@@ -225,6 +224,10 @@ md.inline.ruler.after("escape", "math_inline", mathInlineRule);
 md.inline.ruler.before("link", "wikilink", wikilinkRule);
 md.core.ruler.after("inline", "task_lists", taskListRule);
 
+md.renderer.rules.task_checkbox = (tokens, idx) => {
+  const checked = tokens[idx].meta?.checked ? " checked" : "";
+  return `<input type="checkbox" class="task-checkbox"${checked}> `;
+};
 md.renderer.rules.math_inline = (tokens, idx) => renderKatex(tokens[idx].content, false);
 md.renderer.rules.math_block = (tokens, idx) => `<div class="math-block">${renderKatex(tokens[idx].content, true)}</div>\n`;
 md.renderer.rules.wikilink = (tokens, idx) => {
@@ -247,7 +250,8 @@ function sanitizeGeneratedHtml(html: string): string {
   return DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
     ALLOW_DATA_ATTR: true,
-    ADD_ATTR: ["disabled", "checked"],
+    ADD_TAGS: ["input"],
+    ADD_ATTR: ["type", "class", "disabled", "checked"],
     FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "link", "meta"],
   });
 }

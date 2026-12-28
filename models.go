@@ -45,6 +45,7 @@ type Settings struct {
 	FontMono    string   `json:"fontMono"`
 	Ligatures   bool     `json:"ligatures"`
 	InlineTitle bool     `json:"inlineTitle"`
+	AutoSave    bool     `json:"autoSave"`
 	RecentFiles []string `json:"recentFiles"`
 }
 

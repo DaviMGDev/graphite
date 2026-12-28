@@ -41,3 +41,26 @@ export function countWords(text: string): number {
 export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+/** Formats a full filesystem path for UI display without drive letters or user home prefixes. */
+export function formatDisplayPath(fullPath: string): string {
+  const cleaned = fullPath.trim().replace(/[\\/]+$/g, "");
+  if (!cleaned) return "";
+  const parts = cleaned.split(/[\\/]+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? cleaned;
+  const file = parts[parts.length - 1];
+  const parent = parts[parts.length - 2];
+  // Avoid showing bare drive roots like "C:"
+  if (/^[a-zA-Z]:$/.test(parent)) return file;
+  return `${parent}/${file}`;
+}
+
+/** Formats a directory path for compact UI subtitles (parent folder name only). */
+export function formatDisplayDir(fullPath: string): string {
+  const dir = dirname(fullPath);
+  if (!dir) return "";
+  const parts = dir.split(/[\\/]+/).filter(Boolean);
+  const last = parts[parts.length - 1] ?? "";
+  if (/^[a-zA-Z]:$/.test(last)) return "";
+  return last;
+}

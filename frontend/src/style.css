@@ -3866,3 +3866,451 @@ kbd {
   fill: var(--text-primary) !important;
   color: var(--text-primary) !important;
 }
+
+/* ==========================================================================
+   V2 Layout: Top Tab Strip, Flush Native Win11 Controls, Two Collapsible
+   Sidebars (no compact rail, no h-scroll), Non-truncating Menu,
+   Obsidian-style Tables, Hidden Slash Scrollbar, Real Checkboxes
+   ========================================================================== */
+
+.app-shell {
+  padding: 0 !important;
+}
+
+.titlebar {
+  display: flex;
+  align-items: stretch;
+  height: 38px;
+  min-height: 38px;
+  width: 100%;
+  flex: none;
+  padding: 0;
+  gap: 0;
+  background: var(--bg-panel);
+  --wails-draggable: drag;
+  user-select: none;
+  z-index: 40;
+}
+
+.titlebar button,
+.titlebar .top-tab,
+.titlebar .tab-strip,
+.titlebar .menu-anchor,
+.titlebar .dropdown-menu,
+.titlebar .win-controls {
+  --wails-draggable: no-drag;
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  flex: none;
+}
+
+.titlebar-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 6px 0;
+  overflow: hidden;
+  --wails-draggable: drag;
+}
+
+.tab-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.top-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  max-width: 210px;
+  min-width: 90px;
+  padding: 0 8px 0 10px;
+  border-radius: 6px 6px 0 0;
+  border: 1.5px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.top-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.top-tab.active {
+  background: var(--bg-editor);
+  color: var(--text-primary);
+  font-weight: 600;
+  border-color: var(--border-strong);
+}
+
+.top-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-dirty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.top-tab-close {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.top-tab-close:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.tab-add-btn {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.tab-add-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.titlebar-right {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  gap: 0;
+}
+
+.titlebar-icon-btn {
+  align-self: center;
+  width: 32px;
+  height: 30px;
+  margin: 0 2px;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  border-radius: 5px;
+}
+.titlebar-icon-btn:hover,
+.titlebar-icon-btn.active {
+  background: var(--bg-hover);
+}
+
+.menu-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Flush Windows 11 native window controls (top-right corner 0,0) */
+.win-controls {
+  display: inline-flex;
+  align-items: stretch;
+  height: 100%;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: none;
+  gap: 0;
+}
+
+.win-ctrl,
+.headerbar .win-ctrl,
+.titlebar .win-ctrl {
+  width: 46px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 70ms ease, color 70ms ease;
+}
+.win-ctrl:hover,
+.titlebar .win-ctrl:hover {
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent) !important;
+}
+.win-ctrl.close:hover,
+.titlebar .win-ctrl.close:hover {
+  background: #C42B1C !important;
+  color: #FFFFFF !important;
+}
+
+/* Body with left & right collapsible sidebars (zero horizontal scroll) */
+.app-body {
+  padding: 6px 8px 0 8px;
+  gap: 8px;
+}
+
+.sidebar,
+.sidebar-left,
+.sidebar-right {
+  width: 240px;
+  min-width: 240px;
+  overflow: hidden !important;
+  overflow-x: hidden !important;
+  padding: 0;
+  margin: 0;
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1), min-width 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.sidebar-right {
+  width: 224px;
+  min-width: 224px;
+}
+
+.sidebar.collapsed,
+.app-shell.sidebar-hidden .sidebar-left {
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sidebar-inner {
+  width: 240px;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 2px;
+  opacity: 1;
+  transition: opacity 120ms ease 55ms;
+}
+
+.sidebar-right .sidebar-inner {
+  width: 224px;
+}
+
+.sidebar.collapsed .sidebar-inner {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 55ms ease;
+}
+
+/* Non-truncating Hamburger Menu */
+.hamburger-dropdown,
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content !important;
+  min-width: 270px;
+  max-width: 380px;
+  padding: 6px;
+  z-index: 200;
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown-menu .menu-item {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.dropdown-menu .menu-label,
+.dropdown-menu .menu-shortcut,
+.dropdown-menu .menu-recent-name,
+.dropdown-menu .menu-recent-dir {
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+/* Real interactive checkbox */
+.markdown-body .task-checkbox {
+  appearance: auto;
+  -webkit-appearance: auto;
+  width: 15px;
+  height: 15px;
+  margin: 0 7px 0 0;
+  vertical-align: -2px;
+  cursor: pointer;
+  accent-color: var(--text-primary);
+}
+
+/* Slash menu: hidden scrollbar */
+.slash-menu {
+  scrollbar-width: none;
+}
+.slash-menu::-webkit-scrollbar {
+  display: none;
+}
+
+/* Obsidian-style Interactive Table */
+.obsidian-table-outer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.table-selection-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 6px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  box-shadow: var(--shadow-sm);
+}
+
+.obsidian-table-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-rows: auto 20px;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.obsidian-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.obsidian-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table-col-handle-row th {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 0 2px !important;
+}
+
+.table-row-handle-cell {
+  width: 14px;
+  min-width: 14px !important;
+  max-width: 14px;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 3px 0 0 !important;
+  vertical-align: middle !important;
+}
+
+.table-handle-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.table-handle-bar.vertical {
+  width: 6px;
+  height: 22px;
+  margin: 0 auto;
+}
+
+.obsidian-table-grid:hover .table-handle-bar {
+  background: var(--border);
+}
+
+.table-handle-bar:hover {
+  background: var(--text-primary) !important;
+}
+
+.obsidian-table .row-selected,
+.obsidian-table .col-selected,
+.obsidian-table .cell-selected {
+  background: var(--bg-active) !important;
+  outline: 1.5px solid var(--border-strong);
+  outline-offset: -1px;
+}
+
+.table-edge-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.obsidian-table-grid:hover .table-edge-add,
+.obsidian-table-grid:focus-within .table-edge-add {
+  opacity: 1;
+}
+
+.table-edge-add:hover {
+  opacity: 1;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  border-style: solid;
+}
+
+.table-edge-col {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 8px;
+}
+
+.table-edge-row {
+  grid-column: 1;
+  grid-row: 2;
+  margin-left: 14px;
+}
