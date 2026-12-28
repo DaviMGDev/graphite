@@ -39,6 +39,13 @@ const GRAPHITE_CSS = `
   border: 1.5px solid transparent;
   border-bottom: none;
 }
+.top-tab:not(.active)::before {
+  border-radius: 7px;
+}
+.top-tab:not(.active):hover::before {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
 .top-tab.active {
   background: var(--bg-editor);
   border: 2px solid var(--border-strong);
@@ -379,6 +386,13 @@ const FLUENT_CSS = `
 .top-tab {
   border: none;
   border-radius: 10px 10px 0 0;
+}
+.top-tab:not(.active)::before {
+  border-radius: 8px;
+  border-color: transparent;
+}
+.top-tab:not(.active):hover::before {
+  background: color-mix(in srgb, var(--bg-hover) 78%, transparent);
 }
 .top-tab.active {
   background: var(--bg-editor);

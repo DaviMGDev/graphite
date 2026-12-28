@@ -5405,6 +5405,11 @@ table.obsidian-table {
   transition: background 0.12s ease, color 0.12s ease;
 }
 
+.top-tab > * {
+  position: relative;
+  z-index: 1;
+}
+
 .top-tab.active {
   min-width: 148px;
   max-width: 256px;
@@ -5412,7 +5417,7 @@ table.obsidian-table {
   background: var(--bg-editor);
   color: var(--text-primary);
   font-weight: 600;
-  z-index: 2;
+  z-index: 3;
 }
 
 .top-tab:not(.active):not(:hover)::after {
@@ -5433,8 +5438,35 @@ table.obsidian-table {
 }
 
 .top-tab:hover:not(.active) {
-  background: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+  background: transparent !important;
   color: var(--text-primary);
+}
+
+.top-tab:not(.active)::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 4px;
+  left: 4px;
+  right: 4px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.top-tab.active + .top-tab:not(.active)::before {
+  left: 7px;
+}
+
+.top-tab:not(.active):has(+ .top-tab.active)::before {
+  right: 7px;
+}
+
+.top-tab:not(.active):hover::before {
+  background: color-mix(in srgb, var(--bg-hover) 82%, transparent);
 }
 
 .top-tab-title {
