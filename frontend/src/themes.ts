@@ -18,6 +18,7 @@ const GRAPHITE_SHARED: Record<string, string> = {
   "--radius": "6px",
   "--radius-sm": "6px",
   "--radius-lg": "8px",
+  "--titlebar-btn-radius": "6px",
   "--font-ui": '"Inter", "Segoe UI", system-ui, sans-serif',
   "--font-hand": '"Inter", "Segoe UI", system-ui, sans-serif',
 };
@@ -40,7 +41,7 @@ const GRAPHITE_CSS = `
   border-bottom: none;
 }
 .top-tab:not(.active)::before {
-  border-radius: 7px;
+  border-radius: 6px;
 }
 .top-tab:not(.active):hover::before {
   background: var(--bg-hover);
@@ -90,9 +91,13 @@ const GRAPHITE_CSS = `
   background: var(--bg-editor);
   box-shadow: var(--shadow);
 }
+.brand-toggle-btn:hover,
+.tab-add-btn:hover,
+.tab-scroll-btn:hover:not(:disabled),
 .titlebar-icon-btn:hover,
-.brand-toggle-btn:hover {
+.titlebar-icon-btn.active {
   background: var(--bg-hover);
+  border-color: var(--border) !important;
 }
 .btn {
   background: var(--bg-elevated);
@@ -335,6 +340,7 @@ const FLUENT_SHARED: Record<string, string> = {
   "--radius": "8px",
   "--radius-sm": "5px",
   "--radius-lg": "12px",
+  "--titlebar-btn-radius": "8px",
   "--font-ui": '"Segoe UI Variable Text", "Segoe UI", "Inter", sans-serif',
 };
 
@@ -410,6 +416,15 @@ const FLUENT_CSS = `
   width: 10px;
   height: 10px;
   pointer-events: none;
+  z-index: 3;
+}
+.brand-toggle-btn:hover,
+.tab-add-btn:hover,
+.tab-scroll-btn:hover:not(:disabled),
+.titlebar-icon-btn:hover,
+.titlebar-icon-btn.active {
+  background: color-mix(in srgb, var(--bg-hover) 78%, transparent);
+  border-color: transparent !important;
 }
 .top-tab.active::before {
   left: -10px;

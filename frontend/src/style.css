@@ -4356,9 +4356,8 @@ kbd {
   flex: none;
 }
 
-.app-shell.sidebar-hidden .titlebar-left,
-.app-shell[data-view="reading"] .titlebar-left {
-  width: 48px;
+.app-shell.sidebar-hidden .titlebar-left {
+  width: 40px;
 }
 
 .titlebar-tabs {
@@ -4704,32 +4703,6 @@ table.obsidian-table {
    V4 Polish: Tight Tabs, Aligned Settings Nav, Crisp Checkboxes, Pure
    Google Sheets Table, Multi-Block Drag Indicators, Trash Icon
    ========================================================================== */
-
-.titlebar {
-  height: 38px !important;
-  min-height: 38px !important;
-}
-
-.brand-toggle-btn {
-  width: 30px !important;
-  height: 30px !important;
-}
-
-.titlebar-tabs {
-  align-items: flex-end !important;
-  padding: 0 6px 0 0 !important;
-}
-
-.tab-strip {
-  padding: 0 4px 2px 0 !important;
-  gap: 5px;
-}
-
-.tab-add-btn {
-  width: 28px;
-  height: 28px;
-  margin-bottom: 2px;
-}
 
 .app-body {
   padding: 2px var(--shell-pad) 5px var(--shell-pad) !important;
@@ -5358,10 +5331,74 @@ table.obsidian-table {
   margin-bottom: -2px;
 }
 
+.titlebar-left {
+  position: relative;
+  z-index: 5;
+  width: calc(var(--left-sidebar-w) + var(--shell-pad) + var(--pane-gap));
+  padding: 0 8px 4px 8px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  flex: none;
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.app-shell.sidebar-hidden .titlebar-left {
+  width: 40px !important;
+  padding: 0 4px 4px 8px !important;
+}
+
+/* Subtle divider between brand button and first inactive tab when sidebar is collapsed */
+.app-shell.sidebar-hidden .titlebar-left::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.12s ease;
+}
+
+.app-shell.sidebar-hidden:has(.brand-toggle-btn:hover) .titlebar-left::after,
+.app-shell.sidebar-hidden:has(#btn-tab-scroll-left:not([hidden])) .titlebar-left::after,
+.app-shell.sidebar-hidden:has(.tab-strip > .top-tab:first-child.active) .titlebar-left::after,
+.app-shell.sidebar-hidden:has(.tab-strip > .top-tab:first-child:hover) .titlebar-left::after {
+  opacity: 0;
+}
+
+/* Unified 28x28 titlebar buttons on the y=8..36px rail */
+.brand-toggle-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border: 1px solid transparent;
+  border-radius: var(--titlebar-btn-radius, var(--radius-sm));
+}
+
+.brand-toggle-btn .graphite-logo .icon-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.brand-toggle-btn .sidebar-hover-icon .icon-svg {
+  width: 16px;
+  height: 16px;
+}
+
 .titlebar-tabs {
   align-items: flex-end !important;
   padding: 6px 8px 0 0 !important;
   gap: 0;
+  margin-left: 0;
+  transition: margin-left 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Collapsed + non-overflow: pull .titlebar-tabs left by 10px so 10px tab-strip padding-left
+   keeps Fluent's 9px ear unclipped while tab 1 sits 4px from brand-toggle-btn */
+.app-shell.sidebar-hidden .titlebar-tabs:has(> #btn-tab-scroll-left[hidden]) {
+  margin-left: -10px;
 }
 
 .tab-strip {
@@ -5371,20 +5408,17 @@ table.obsidian-table {
   gap: 0;
 }
 
-.app-shell.sidebar-hidden .titlebar-left {
-  width: 40px !important;
-  padding: 0 2px 0 8px !important;
+.app-shell.sidebar-hidden .tab-strip,
+#btn-tab-scroll-left:not([hidden]) + .tab-strip {
+  padding-left: 10px !important;
 }
 
-.app-shell.sidebar-hidden .tab-strip {
-  padding-left: 8px !important;
-}
-
-.app-shell:not(.sidebar-hidden):has(.tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active) .main-pane {
+/* Flush seam ONLY when sidebar open, not overflowing, not scrolled, and tab 1 active */
+.app-shell:not(.sidebar-hidden):has(#btn-tab-scroll-left[hidden]):has(.tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active) .main-pane {
   border-top-left-radius: 0 !important;
 }
 
-.app-shell:not(.sidebar-hidden) .top-tab:first-child.active::before {
+.app-shell:not(.sidebar-hidden):has(#btn-tab-scroll-left[hidden]) .tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active::before {
   display: none !important;
 }
 
@@ -5398,7 +5432,7 @@ table.obsidian-table {
   min-width: 96px;
   max-width: 210px;
   flex: 0 1 196px;
-  padding: 0 10px 0 12px;
+  padding: 0 8px 2px 12px;
   border-radius: 10px 10px 0 0;
   border: 1px solid transparent;
   border-bottom: none;
@@ -5425,16 +5459,19 @@ table.obsidian-table {
   content: "";
   position: absolute;
   right: 0;
-  top: 8px;
-  bottom: 8px;
+  top: 6px;
+  bottom: 10px;
   width: 1px;
   background: var(--border);
   pointer-events: none;
+  transition: opacity 0.12s ease;
 }
 
-.top-tab:not(.active):last-child::after,
+/* Keep last inactive tab divider before + (hide only on active, hover, + hover, or overflow) */
 .top-tab:not(.active):has(+ .top-tab.active)::after,
-.top-tab:not(.active):has(+ .top-tab:hover)::after {
+.top-tab:not(.active):has(+ .top-tab:hover)::after,
+.titlebar-tabs:has(.tab-add-btn:hover) .top-tab:not(.active):last-child::after,
+.titlebar-tabs:has(#btn-tab-scroll-right:not([hidden])) .top-tab:not(.active):last-child::after {
   opacity: 0;
 }
 
@@ -5446,16 +5483,17 @@ table.obsidian-table {
 .top-tab:not(.active)::before {
   content: "";
   position: absolute;
-  top: 2px;
-  bottom: 5px;
+  top: 0;
+  bottom: 4px;
   left: 3px;
   right: 3px;
-  border-radius: 7px;
+  border-radius: var(--titlebar-btn-radius, 7px);
   background: transparent;
   border: 1px solid transparent;
   pointer-events: none;
   z-index: 0;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  transform: scale(0.97);
 }
 
 .top-tab:not(.active):hover::before {
@@ -5494,14 +5532,16 @@ table.obsidian-table {
 }
 
 .tab-scroll-btn {
+  position: relative;
+  z-index: 4;
   width: 24px;
-  height: 26px;
-  margin-bottom: 5px;
+  height: 28px;
+  margin: 0 0 4px 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--titlebar-btn-radius, var(--radius-sm));
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -5511,6 +5551,14 @@ table.obsidian-table {
 
 .tab-scroll-btn[hidden] {
   display: none !important;
+}
+
+#btn-tab-scroll-left:not([hidden]) {
+  margin-right: 2px;
+}
+
+#btn-tab-scroll-right:not([hidden]) {
+  margin-left: 2px;
 }
 
 .tab-scroll-btn:hover:not(:disabled) {
@@ -5529,12 +5577,33 @@ table.obsidian-table {
 }
 
 .tab-add-btn {
+  position: relative;
+  z-index: 4;
   width: 28px;
-  height: 26px;
-  margin: 0 0 5px 2px;
-  border-radius: 7px;
-  font-size: 17px;
+  height: 28px;
+  margin: 0 0 4px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--titlebar-btn-radius, var(--radius-sm));
   flex: none;
+}
+
+.tab-add-btn .icon-svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Non-overflow: nest + at dx=4px from last tab's outer border (10px strip pad - 6px = 4px) */
+#btn-tab-scroll-right[hidden] + .tab-add-btn {
+  margin-left: -6px;
+}
+
+.titlebar-icon-btn {
+  align-self: flex-end;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px 4px 0;
+  border: 1px solid transparent !important;
+  border-radius: var(--titlebar-btn-radius, var(--radius-sm));
 }
 
 .app-body {
@@ -5724,6 +5793,8 @@ table.obsidian-table {
   }
   .top-tab,
   .top-tab:not(.active)::before,
+  .titlebar-left,
+  .titlebar-tabs,
   .md-block {
     transition: none !important;
   }

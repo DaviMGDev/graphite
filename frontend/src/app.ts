@@ -1638,6 +1638,8 @@ function updateSidebarVisibility(): void {
   dom.sidebar.classList.toggle("collapsed", !state.sidebarOpen);
   dom.btnSidebar.setAttribute("aria-pressed", String(state.sidebarOpen));
   dom.btnSidebar.title = state.sidebarOpen ? "Ocultar sumário (Ctrl+\\)" : "Mostrar sumário (Ctrl+\\)";
+  syncTabStripOverflow();
+  window.setTimeout(() => syncTabStripOverflow(), 200);
 }
 
 function applyViewMode(): void {
