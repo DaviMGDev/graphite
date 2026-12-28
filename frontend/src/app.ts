@@ -1901,21 +1901,17 @@ function buildMenuHtml(): string {
   return html;
 }
 
-function openMenu(): void {
-  if (state.menuOpen) return;
-  state.menuOpen = true;
-  dom.btnMenu.setAttribute("aria-expanded", "true");
-
+function buildAppMenuEntries(): MenuEntry[] {
   const theme = currentTheme();
   const modes = theme?.modes ?? ["dark"];
   const bothModes = modes.includes("dark") && modes.includes("light");
   const targetMode = state.lastAppliedMode === "dark" ? "claro" : "escuro";
   const modeIcon = state.lastAppliedMode === "dark" ? "sun" : "moon";
 
-  const items: MenuEntry[] = [
-    { label: "Paleta de comandos…", icon: "search", shortcut: "Ctrl+P", action: () => openPalette() },
-    { label: "Localizar…", icon: "search", shortcut: "Ctrl+F", action: () => openFindBar({ replace: false }) },
-    { label: "Localizar e substituir…", icon: "rename", shortcut: "Ctrl+H", action: () => openFindBar({ replace: true }) },
+  return [
+    { label: "Paleta de comandos…", icon: "search", shortcut: "Ctrl+P", action: () => { closeMenu(false); openPalette(); } },
+    { label: "Localizar…", icon: "search", shortcut: "Ctrl+F", action: () => { closeMenu(false); openFindBar({ replace: false }); } },
+    { label: "Localizar e substituir…", icon: "rename", shortcut: "Ctrl+H", action: () => { closeMenu(false); openFindBar({ replace: true }); } },
     { type: "separator" },
     {
       label: "Modo Preview (Blocos)",
@@ -1951,9 +1947,9 @@ function openMenu(): void {
     },
     { type: "separator" },
     { label: "Nova aba", icon: "new-file", shortcut: "Ctrl+N", action: () => newTab() },
-    { label: "Abrir…", icon: "open", shortcut: "Ctrl+O", action: () => void openFromDialog() },
+    { label: "Abrir…", icon: "open", shortcut: "Ctrl+O", action: () => { closeMenu(false); void openFromDialog(); } },
     { label: "Salvar", icon: "save", shortcut: "Ctrl+S", action: () => void saveActiveTab() },
-    { label: "Salvar como…", icon: "save-as", shortcut: "Ctrl+Shift+S", action: () => void saveActiveTab({ saveAs: true }) },
+    { label: "Salvar como…", icon: "save-as", shortcut: "Ctrl+Shift+S", action: () => { closeMenu(false); void saveActiveTab({ saveAs: true }); } },
     { label: "Fechar aba", icon: "close", shortcut: "Ctrl+W", action: () => { const t = activeTab(); if (t) void closeTab(t.id); } },
     { type: "separator" },
     {
@@ -1974,8 +1970,14 @@ function openMenu(): void {
       disabled: !bothModes,
       action: () => void toggleMode().catch(toastError),
     },
-    { label: "Configurações…", icon: "settings", shortcut: "Ctrl+,", action: () => openSettings() },
+    { label: "Configurações…", icon: "settings", shortcut: "Ctrl+,", action: () => { closeMenu(false); openSettings(); } },
   ];
+}
+
+function openMenu(): void {
+  if (state.menuOpen) return;
+  state.menuOpen = true;
+  dom.btnMenu.setAttribute("aria-expanded", "true");
 
   openPopupMenu({
     anchor: dom.btnMenu,
@@ -1983,7 +1985,8 @@ function openMenu(): void {
     label: "Menu do aplicativo",
     className: "hamburger-dropdown",
     returnFocusTo: dom.btnMenu,
-    items,
+    keepOpen: true,
+    getItems: buildAppMenuEntries,
     onClose: () => {
       state.menuOpen = false;
       dom.btnMenu.setAttribute("aria-expanded", "false");

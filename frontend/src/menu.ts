@@ -25,7 +25,9 @@ export interface OpenMenuOptions {
   x?: number;
   y?: number;
   align?: "left" | "right";
-  items: MenuEntry[];
+  items?: MenuEntry[];
+  getItems?: () => MenuEntry[];
+  keepOpen?: boolean;
   label: string;
   className?: string;
   returnFocusTo?: HTMLElement | null;
@@ -106,41 +108,47 @@ export function openPopupMenu(opts: OpenMenuOptions): HTMLElement {
   menu.style.right = "auto";
   menu.style.bottom = "auto";
 
-  const hasCheckable = opts.items.some(
-    (entry) => entry.type !== "separator" && (entry.role === "menuitemradio" || entry.role === "menuitemcheckbox" || entry.checked !== undefined),
-  );
-
   const actionMap = new Map<number, () => void>();
-  let idx = 0;
 
-  const html = opts.items
-    .map((entry) => {
-      if (entry.type === "separator") {
-        return `<div class="menu-sep" role="separator"></div>`;
-      }
-      const itemIdx = idx++;
-      actionMap.set(itemIdx, entry.action);
-      const role = entry.role ?? "menuitem";
-      const isCheckable = role === "menuitemradio" || role === "menuitemcheckbox" || entry.checked !== undefined;
-      const ariaChecked = isCheckable ? ` aria-checked="${Boolean(entry.checked)}"` : "";
-      const classes = [
-        "menu-item",
-        entry.danger ? "is-danger" : "",
-        entry.checked ? "is-checked" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      const checkHtml = hasCheckable
-        ? `<span class="menu-check" aria-hidden="true">${entry.checked ? iconSvg("check") : ""}</span>`
-        : "";
-      const iconHtml = entry.icon ? `<span class="menu-icon" data-icon="${escapeHtml(entry.icon)}"></span>` : "";
-      const shortcutHtml = entry.shortcut ? `<span class="menu-shortcut">${escapeHtml(entry.shortcut)}</span>` : "";
-      return `<button type="button" class="${classes}" role="${role}"${ariaChecked} tabindex="-1" data-menu-idx="${itemIdx}"${entry.disabled ? " disabled" : ""}>${checkHtml}${iconHtml}<span class="menu-label">${escapeHtml(entry.label)}</span>${shortcutHtml}</button>`;
-    })
-    .join("");
+  const renderItems = (focusIdx?: number): void => {
+    const entries = opts.getItems ? opts.getItems() : (opts.items ?? []);
+    actionMap.clear();
+    let idx = 0;
+    const hasCheckable = entries.some(
+      (entry) => entry.type !== "separator" && (entry.role === "menuitemradio" || entry.role === "menuitemcheckbox" || entry.checked !== undefined),
+    );
+    menu.innerHTML = entries
+      .map((entry) => {
+        if (entry.type === "separator") {
+          return `<div class="menu-sep" role="separator"></div>`;
+        }
+        const itemIdx = idx++;
+        actionMap.set(itemIdx, entry.action);
+        const role = entry.role ?? "menuitem";
+        const isCheckable = role === "menuitemradio" || role === "menuitemcheckbox" || entry.checked !== undefined;
+        const ariaChecked = isCheckable ? ` aria-checked="${Boolean(entry.checked)}"` : "";
+        const classes = [
+          "menu-item",
+          entry.danger ? "is-danger" : "",
+          entry.checked ? "is-checked" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const checkHtml = hasCheckable
+          ? `<span class="menu-check" aria-hidden="true">${entry.checked ? iconSvg("check") : ""}</span>`
+          : "";
+        const iconHtml = entry.icon ? `<span class="menu-icon" data-icon="${escapeHtml(entry.icon)}"></span>` : "";
+        const shortcutHtml = entry.shortcut ? `<span class="menu-shortcut">${escapeHtml(entry.shortcut)}</span>` : "";
+        return `<button type="button" class="${classes}" role="${role}"${ariaChecked} tabindex="-1" data-menu-idx="${itemIdx}"${entry.disabled ? " disabled" : ""}>${checkHtml}${iconHtml}<span class="menu-label">${escapeHtml(entry.label)}</span>${shortcutHtml}</button>`;
+      })
+      .join("");
+    hydrateIcons(menu);
+    if (focusIdx !== undefined) {
+      menu.querySelector<HTMLButtonElement>(`button.menu-item[data-menu-idx="${focusIdx}"]`)?.focus({ preventScroll: true });
+    }
+  };
 
-  menu.innerHTML = html;
-  hydrateIcons(menu);
+  renderItems();
 
   const root = document.getElementById("modal-root") ?? document.body;
   root.appendChild(menu);
@@ -166,8 +174,17 @@ export function openPopupMenu(opts: OpenMenuOptions): HTMLElement {
       e.stopPropagation();
       const itemIdx = Number(btn.dataset.menuIdx);
       const action = actionMap.get(itemIdx);
-      closePopupMenu(false);
-      action?.();
+      if (opts.keepOpen) {
+        action?.();
+        if (activeMenu === menu) {
+          window.setTimeout(() => {
+            if (activeMenu === menu) renderItems(itemIdx);
+          }, 0);
+        }
+      } else {
+        closePopupMenu(false);
+        action?.();
+      }
     },
     { signal },
   );

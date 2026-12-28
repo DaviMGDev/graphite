@@ -209,7 +209,7 @@ function taskListRule(state: any): void {
 }
 
 const md = new MarkdownIt({
-  html: false,
+  html: true,
   linkify: true,
   breaks: false,
   typographer: false,
@@ -250,8 +250,8 @@ function sanitizeGeneratedHtml(html: string): string {
     USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
     ALLOW_DATA_ATTR: true,
     ADD_TAGS: ["input"],
-    ADD_ATTR: ["type", "class", "disabled", "checked"],
-    FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "link", "meta"],
+    ADD_ATTR: ["type", "class", "disabled", "checked", "align", "width", "height", "colspan", "rowspan", "open"],
+    FORBID_TAGS: ["script", "style", "form", "iframe", "object", "embed", "link", "meta"],
   });
 }
 
