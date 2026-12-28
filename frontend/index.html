@@ -55,8 +55,8 @@
           </div>
         </aside>
 
-        <!-- ==================== PAINEL PRINCIPAL FLUTUANTE ==================== -->
-        <div class="main-pane">
+        <!-- ==================== COLUNA DIREITA (BARRA EXTERNA + FOLHA DO EDITOR) ==================== -->
+        <div class="main-column">
           <header class="headerbar" id="headerbar" role="banner">
             <div class="header-left">
               <span id="window-doc-label" class="active-filename">Sem título</span>
@@ -82,37 +82,39 @@
             </div>
           </header>
 
-          <main class="editor-area" id="editorArea" role="main">
-            <div class="editor-container" id="editorContainer">
-              <div class="doc-header" id="doc-header">
-                <h1
-                  class="doc-title doc-inline-title"
-                  id="doc-title"
-                  contenteditable="plaintext-only"
-                  spellcheck="false"
-                  role="textbox"
-                  aria-label="Nome do documento"
-                  title="Clique para renomear"
-                ></h1>
-                <span class="doc-subtitle" id="doc-subtitle" hidden></span>
+          <div class="main-pane">
+            <main class="editor-area" id="editorArea" role="main">
+              <div class="editor-container" id="editorContainer">
+                <div class="doc-header" id="doc-header">
+                  <h1
+                    class="doc-title doc-inline-title"
+                    id="doc-title"
+                    contenteditable="plaintext-only"
+                    spellcheck="false"
+                    role="textbox"
+                    aria-label="Nome do documento"
+                    title="Clique para renomear"
+                  ></h1>
+                  <span class="doc-subtitle" id="doc-subtitle" hidden></span>
+                </div>
+                <div class="view preview" id="view-preview" tabindex="-1">
+                  <article class="markdown-body" id="preview-article"></article>
+                </div>
+                <div class="view source" id="view-source" hidden>
+                  <textarea
+                    id="source-editor"
+                    class="source-editor"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    autocorrect="off"
+                    wrap="soft"
+                    aria-label="Editor de Markdown"
+                  ></textarea>
+                </div>
               </div>
-              <div class="view preview" id="view-preview" tabindex="-1">
-                <article class="markdown-body" id="preview-article"></article>
-              </div>
-              <div class="view source" id="view-source" hidden>
-                <textarea
-                  id="source-editor"
-                  class="source-editor"
-                  spellcheck="false"
-                  autocapitalize="off"
-                  autocomplete="off"
-                  autocorrect="off"
-                  wrap="soft"
-                  aria-label="Editor de Markdown"
-                ></textarea>
-              </div>
-            </div>
-          </main>
+            </main>
+          </div>
         </div>
       </div>
 

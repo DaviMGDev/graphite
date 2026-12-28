@@ -1,30 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#30333a"/>
-      <stop offset="0.55" stop-color="#1e2024"/>
-      <stop offset="1" stop-color="#121316"/>
+      <stop offset="0" stop-color="#1E1E1E"/>
+      <stop offset="1" stop-color="#0E0E0E"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.28" cy="0.18" r="0.8">
-      <stop offset="0" stop-color="#f1eadc" stop-opacity="0.10"/>
-      <stop offset="1" stop-color="#f1eadc" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="wobble" x="-8%" y="-8%" width="116%" height="116%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="2" seed="9" result="noise"/>
-      <feDisplacementMap in="SourceGraphic" in2="noise" scale="13" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <pattern id="dots" width="46" height="46" patternUnits="userSpaceOnUse">
-      <circle cx="23" cy="23" r="2.2" fill="#f1eadc" fill-opacity="0.07"/>
-    </pattern>
+    <linearGradient id="facetA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6B6B6B"/>
+      <stop offset="1" stop-color="#3F3F3F"/>
+    </linearGradient>
+    <linearGradient id="facetB" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#4A4A4A"/>
+      <stop offset="1" stop-color="#262626"/>
+    </linearGradient>
+    <linearGradient id="facetC" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#383838"/>
+      <stop offset="1" stop-color="#191919"/>
+    </linearGradient>
+    <linearGradient id="facetD" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8A8A8A"/>
+      <stop offset="1" stop-color="#525252"/>
+    </linearGradient>
+    <linearGradient id="facetE" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#2B2B2B"/>
+      <stop offset="1" stop-color="#141414"/>
+    </linearGradient>
   </defs>
-  <rect x="30" y="30" width="964" height="964" rx="218" fill="url(#bg)"/>
-  <rect x="30" y="30" width="964" height="964" rx="218" fill="url(#glow)"/>
-  <rect x="76" y="76" width="872" height="872" rx="180" fill="url(#dots)"/>
-  <rect x="30" y="30" width="964" height="964" rx="218" fill="none" stroke="#545861" stroke-width="8"/>
-  <g filter="url(#wobble)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M694 356 C 616 252 456 242 372 338 C 284 438 300 616 400 704 C 490 786 642 770 720 684 C 752 648 758 612 758 574 L 758 522 L 594 522" stroke="#f3ecdf" stroke-width="88"/>
-    <path d="M384 316 C 494 222 666 252 726 372" stroke="#e2b25a" stroke-width="24" opacity="0.92"/>
-    <path d="M286 818 C 420 864 630 866 782 808" stroke="#e2b25a" stroke-width="30" opacity="0.9"/>
-    <path d="M322 862 C 452 896 632 896 746 852" stroke="#f3ecdf" stroke-width="10" opacity="0.35"/>
+  <rect x="28" y="28" width="968" height="968" rx="220" fill="url(#bg)" stroke="#333333" stroke-width="8"/>
+  <!-- Obsidian-inspired faceted dark graphite stone -->
+  <g stroke="#0C0C0C" stroke-width="6" stroke-linejoin="round">
+    <!-- Top-left bright facet -->
+    <polygon points="562,148 346,272 288,520 518,430" fill="url(#facetD)"/>
+    <!-- Top-right upper facet -->
+    <polygon points="562,148 518,430 734,376 680,224" fill="url(#facetA)"/>
+    <!-- Mid-left dark facet -->
+    <polygon points="288,520 264,704 446,876 518,430" fill="url(#facetB)"/>
+    <!-- Center-right shadow facet -->
+    <polygon points="518,430 446,876 708,768 734,376" fill="url(#facetC)"/>
+    <!-- Far-right steep facet -->
+    <polygon points="734,376 708,768 784,598" fill="url(#facetE)"/>
   </g>
+  <!-- Crisp silver ridge highlight -->
+  <polyline points="346,272 562,148 518,430 446,876" fill="none" stroke="#B8B8B8" stroke-width="5" stroke-linejoin="round" opacity="0.55"/>
+  <line x1="288" y1="520" x2="518" y2="430" stroke="#9A9A9A" stroke-width="4" opacity="0.45"/>
 </svg>
