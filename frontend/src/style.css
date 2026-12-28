@@ -1721,6 +1721,7 @@ kbd {
 .hljs-meta .hljs-keyword,
 .hljs-template-tag {
   color: var(--hl-keyword);
+  font-weight: 600;
 }
 
 .hljs-string,
@@ -2089,7 +2090,6 @@ kbd {
    Reading mode
    ========================================================================== */
 
-.app-shell[data-view="reading"] .sidebar,
 .app-shell[data-view="reading"] .doc-header {
   display: none;
 }
@@ -5371,22 +5371,20 @@ table.obsidian-table {
   gap: 0;
 }
 
-.app-shell.sidebar-hidden .titlebar-left,
-.app-shell[data-view="reading"] .titlebar-left {
+.app-shell.sidebar-hidden .titlebar-left {
   width: 40px !important;
   padding: 0 2px 0 8px !important;
 }
 
-.app-shell.sidebar-hidden .tab-strip,
-.app-shell[data-view="reading"] .tab-strip {
+.app-shell.sidebar-hidden .tab-strip {
   padding-left: 8px !important;
 }
 
-.app-shell:not(.sidebar-hidden):not([data-view="reading"]):has(.tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active) .main-pane {
+.app-shell:not(.sidebar-hidden):has(.tab-strip:not(.is-scrolled-left) > .top-tab:first-child.active) .main-pane {
   border-top-left-radius: 0 !important;
 }
 
-.app-shell:not(.sidebar-hidden):not([data-view="reading"]) .top-tab:first-child.active::before {
+.app-shell:not(.sidebar-hidden) .top-tab:first-child.active::before {
   display: none !important;
 }
 

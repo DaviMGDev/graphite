@@ -288,12 +288,12 @@ const GRAPHITE_DARK_TOKENS: Record<string, string> = {
   "--shadow-lg": "6px 6px 0 var(--brutal-shadow)",
   "--code-bg": "#161616",
   "--code-border": "#323232",
-  "--hl-keyword": "#FFFFFF",
-  "--hl-string": "#CFCFCF",
-  "--hl-number": "#E0E0E0",
-  "--hl-comment": "#767676",
-  "--hl-function": "#E8E8E8",
-  "--hl-title": "#F2F2F2",
+  "--hl-keyword": "#c4b5fd",
+  "--hl-string": "#86efac",
+  "--hl-number": "#fdba74",
+  "--hl-comment": "#7c8594",
+  "--hl-function": "#7dd3fc",
+  "--hl-title": "#fde047",
 };
 
 const GRAPHITE_LIGHT_TOKENS: Record<string, string> = {
@@ -323,12 +323,12 @@ const GRAPHITE_LIGHT_TOKENS: Record<string, string> = {
   "--shadow-lg": "6px 6px 0 var(--brutal-shadow)",
   "--code-bg": "#F0F0EC",
   "--code-border": "#CFCFC9",
-  "--hl-keyword": "#111111",
-  "--hl-string": "#4A4A4A",
-  "--hl-number": "#2E2E2E",
-  "--hl-comment": "#888888",
-  "--hl-function": "#1F1F1F",
-  "--hl-title": "#111111",
+  "--hl-keyword": "#6d28d9",
+  "--hl-string": "#15803d",
+  "--hl-number": "#c2410c",
+  "--hl-comment": "#6b7280",
+  "--hl-function": "#0369a1",
+  "--hl-title": "#a16207",
 };
 
 const FLUENT_SHARED: Record<string, string> = {

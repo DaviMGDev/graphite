@@ -23,7 +23,7 @@ import {
   slugifyHeading,
   type OutlineItem,
 } from "./markdown.js";
-import { attachSlashMenu, renderBlockEditor } from "./blocks.js";
+import { attachSlashMenu, destroyBlockEditor, renderBlockEditor } from "./blocks.js";
 import {
   closeCommandPalette,
   isCommandPaletteOpen,
@@ -1205,7 +1205,7 @@ async function renderPreview(force = false): Promise<void> {
     dom.previewArticle.innerHTML = "";
     return;
   }
-  const key = `${tab.id}\u0000${tab.content}\u0000${state.lastAppliedMode}`;
+  const key = `${tab.id}\u0000${tab.content}\u0000${state.lastAppliedMode}\u0000${state.viewMode}`;
   if (!force && key === previewKey) return;
   previewKey = key;
   const generation = ++previewGeneration;
@@ -1213,7 +1213,8 @@ async function renderPreview(force = false): Promise<void> {
 
   if (!tab.content.trim()) {
     tab.outline = [];
-    article.classList.remove("blocks-mode");
+    destroyBlockEditor();
+  article.classList.remove("blocks-mode");
     article.innerHTML = emptyStateHtml(tab);
     hydrateIcons(article);
     if (state.sidebarPanel === "outline") renderSidebarPanels();
@@ -1233,6 +1234,16 @@ async function renderPreview(force = false): Promise<void> {
         el.querySelectorAll<HTMLImageElement>("img").forEach((img) => {
           loadPreviewImage(img, tab.path, generation);
         });
+        el.querySelectorAll<HTMLElement>("pre.hljs").forEach((pre) => {
+          if (pre.querySelector(".code-copy")) return;
+          pre.classList.add("code-block");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "code-copy";
+          button.dataset.copyCode = "true";
+          button.textContent = "Copiar";
+          pre.appendChild(button);
+        });
         applyWikilinkStates(el);
       },
       onChange: (nextSource) => {
@@ -1243,7 +1254,7 @@ async function renderPreview(force = false): Promise<void> {
         current.content = nextSource;
         syncDirty(current);
         current.outline = extractOutline(nextSource);
-        previewKey = `${current.id}\u0000${current.content}\u0000${state.lastAppliedMode}`;
+        previewKey = `${current.id}\u0000${current.content}\u0000${state.lastAppliedMode}\u0000${state.viewMode}`;
         if (dom.sourceEditor.value !== nextSource) {
           dom.sourceEditor.value = nextSource;
         }
@@ -1257,6 +1268,7 @@ async function renderPreview(force = false): Promise<void> {
     return;
   }
 
+  destroyBlockEditor();
   article.classList.remove("blocks-mode");
   const result = renderMarkdown(tab.content);
   article.innerHTML = result.html;
@@ -1644,6 +1656,7 @@ function applyViewMode(): void {
 function setViewMode(mode: ViewMode, focus = true): void {
   const previous = state.viewMode;
   if (previous !== mode) {
+    if (previous === "preview") destroyBlockEditor();
     state.viewMode = mode;
     applyViewMode();
     updateStatus();

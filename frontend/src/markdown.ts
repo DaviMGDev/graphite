@@ -2,7 +2,36 @@ import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
 import katex from "katex";
 import hljs from "highlight.js/lib/common";
+import powershell from "highlight.js/lib/languages/powershell";
+import dockerfile from "highlight.js/lib/languages/dockerfile";
 import mermaid from "mermaid";
+
+if (!hljs.getLanguage("powershell")) {
+  hljs.registerLanguage("powershell", powershell);
+}
+if (!hljs.getLanguage("dockerfile")) {
+  hljs.registerLanguage("dockerfile", dockerfile);
+}
+
+const LANG_ALIASES: Record<string, string> = {
+  ps1: "powershell",
+  pwsh: "powershell",
+  ps: "powershell",
+  docker: "dockerfile",
+  tsx: "typescript",
+  jsx: "javascript",
+  sh: "bash",
+  zsh: "bash",
+  shell: "bash",
+  yml: "yaml",
+  md: "markdown",
+  py: "python",
+  rs: "rust",
+  ts: "typescript",
+  js: "javascript",
+  cs: "csharp",
+  rb: "ruby",
+};
 
 export interface OutlineItem {
   id: string;
@@ -37,16 +66,18 @@ export function slugifyHeading(text: string): string {
 }
 
 function highlightCode(code: string, lang: string): string {
-  const language = lang && hljs.getLanguage(lang) ? lang : "";
+  const rawLang = (lang || "").trim().toLowerCase();
+  const mapped = LANG_ALIASES[rawLang] || rawLang;
+  const language = mapped && hljs.getLanguage(mapped) ? mapped : "";
   if (language) {
     try {
       const value = hljs.highlight(code, { language, ignoreIllegals: true }).value;
-      return `<pre class="hljs"><code class="hljs language-${escapeHtml(language)}">${value}</code></pre>`;
+      return `<pre class="hljs" data-lang="${escapeHtml(language)}"><code class="hljs language-${escapeHtml(language)}">${value}</code></pre>`;
     } catch {
       // fall through to escaped text
     }
   }
-  return `<pre class="hljs"><code class="hljs">${escapeHtml(code)}</code></pre>`;
+  return `<pre class="hljs"${rawLang ? ` data-lang="${escapeHtml(rawLang)}"` : ""}><code class="hljs">${escapeHtml(code)}</code></pre>`;
 }
 
 function renderKatex(tex: string, displayMode: boolean): string {

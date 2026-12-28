@@ -563,6 +563,15 @@ function autoResize(el: HTMLTextAreaElement): void {
 
 let blockEditorAbort: AbortController | null = null;
 
+export function destroyBlockEditor(): void {
+  if (blockEditorAbort) {
+    blockEditorAbort.abort();
+    blockEditorAbort = null;
+  }
+  closeContextMenu();
+  closeSlashMenu();
+}
+
 export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void> {
   const { container, source, mode, generation, isCurrent, onChange, onRenderBlock } = opts;
 
@@ -1042,7 +1051,13 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           return;
         }
         const target = e.target as HTMLElement | null;
-        if (target?.closest("a, button, input.task-checkbox")) return;
+        if (
+          target?.closest(
+            "a, button, summary, input, label, select, option, textarea, audio, video, .code-copy, .fm-toggle-btn",
+          )
+        ) {
+          return;
+        }
         openRawEdit();
       });
 
