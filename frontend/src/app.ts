@@ -37,7 +37,6 @@ import {
   countWords,
   dirname,
   errorMessage,
-  formatDisplayDir,
   formatDisplayPath,
   normalizePathKey,
   prefersReducedMotion,
@@ -57,6 +56,8 @@ interface Tab {
   dirty: boolean;
   hasBaseline: boolean;
   outline: OutlineItem[];
+  undoStack: string[];
+  redoStack: string[];
 }
 
 interface AppState {
@@ -80,12 +81,9 @@ interface AppState {
 interface DomRefs {
   app: HTMLElement;
   sidebar: HTMLElement;
-  sidebarRight: HTMLElement;
-  sidebarBody: HTMLElement;
+  editorArea: HTMLElement;
   tabStrip: HTMLElement;
   btnNewTab: HTMLButtonElement;
-  btnOutlineSidebar: HTMLButtonElement;
-  panelFiles: HTMLElement;
   panelOutline: HTMLElement;
   docHeader: HTMLElement;
   docTitle: HTMLElement;
@@ -105,6 +103,7 @@ interface DomRefs {
 }
 
 const MAX_TABS = 40;
+const MAX_UNDO_HISTORY = 100;
 
 let state: AppState;
 let dom: DomRefs;
@@ -136,18 +135,14 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 let autoSaveTimer = 0;
-let outlineSidebarOpen = false;
 
 function initDom(): void {
   dom = {
     app: requireElement("app"),
     sidebar: requireElement("sidebar"),
-    sidebarRight: requireElement("sidebar-right"),
-    sidebarBody: document.querySelector<HTMLElement>(".sidebar-body") ?? requireElement("sidebar"),
+    editorArea: requireElement("editorArea"),
     tabStrip: requireElement("tab-strip"),
     btnNewTab: requireElement("btn-new-tab"),
-    btnOutlineSidebar: requireElement("btn-outline-sidebar"),
-    panelFiles: requireElement("panel-files"),
     panelOutline: requireElement("panel-outline"),
     docHeader: requireElement("doc-header"),
     docTitle: requireElement("doc-title"),
@@ -165,8 +160,6 @@ function initDom(): void {
     statusCounts: requireElement("status-counts"),
     statusTheme: requireElement("status-theme"),
   };
-  // Work around TS not tracking the fallback expression's narrowing.
-  if (!(dom.sidebarBody instanceof HTMLElement)) dom.sidebarBody = dom.sidebar;
   dom.sourceEditor.placeholder =
     "Escreva em Markdown… use # para títulos, [[nome]] para links entre notas e ```mermaid para diagramas.";
 }
@@ -192,10 +185,57 @@ function makeTab(options: Partial<Tab> & Pick<Tab, "title" | "content">): Tab {
     dirty: false,
     hasBaseline: true,
     outline: [],
+    undoStack: [],
+    redoStack: [],
     ...rest,
     title,
     content,
   };
+}
+
+function pushUndoSnapshot(tab: Tab, prevContent: string): void {
+  if (tab.undoStack[tab.undoStack.length - 1] === prevContent) return;
+  tab.undoStack.push(prevContent);
+  if (tab.undoStack.length > MAX_UNDO_HISTORY) tab.undoStack.shift();
+  tab.redoStack.length = 0;
+}
+
+function applyHistorySnapshot(tab: Tab, nextContent: string): void {
+  const scrollTop = dom.editorArea.scrollTop;
+  tab.content = nextContent;
+  syncDirty(tab);
+  tab.outline = extractOutline(nextContent);
+  dom.sourceEditor.value = nextContent;
+  previewKey = "";
+  renderDocLabel();
+  renderSidebarPanels();
+  updateStatus();
+  updateWindowTitle();
+  scheduleAutoSave(tab);
+  scheduleSessionSave();
+  if (state.viewMode !== "source") {
+    void renderPreview(true).then(() => {
+      dom.editorArea.scrollTop = scrollTop;
+    });
+  }
+}
+
+function undoActiveTab(): void {
+  const tab = activeTab();
+  if (!tab || tab.undoStack.length === 0) return;
+  const prev = tab.undoStack.pop()!;
+  tab.redoStack.push(tab.content);
+  if (tab.redoStack.length > MAX_UNDO_HISTORY) tab.redoStack.shift();
+  applyHistorySnapshot(tab, prev);
+}
+
+function redoActiveTab(): void {
+  const tab = activeTab();
+  if (!tab || tab.redoStack.length === 0) return;
+  const next = tab.redoStack.pop()!;
+  tab.undoStack.push(tab.content);
+  if (tab.undoStack.length > MAX_UNDO_HISTORY) tab.undoStack.shift();
+  applyHistorySnapshot(tab, next);
 }
 
 function nextUntitledTitle(): string {
@@ -696,12 +736,11 @@ async function restoreTabs(
 // ---------- Tab actions ----------
 
 function focusActiveTab(): void {
-  // Tabs live in the sidebar; when it is hidden there is no tab element to focus.
-  const panelButton = dom.panelTabs.querySelector<HTMLElement>(
-    `[data-panel-tab-id="${CSS.escape(state.activeId)}"]`,
+  const tabButton = dom.tabStrip.querySelector<HTMLElement>(
+    `[data-top-tab-id="${CSS.escape(state.activeId)}"]`,
   );
-  if (state.sidebarOpen && state.sidebarPanel === "tabs" && panelButton && panelButton.offsetParent !== null) {
-    panelButton.focus({ preventScroll: true });
+  if (tabButton) {
+    tabButton.focus({ preventScroll: true });
     return;
   }
   dom.viewPreview.focus({ preventScroll: true });
@@ -1182,6 +1221,8 @@ async function renderPreview(force = false): Promise<void> {
       onChange: (nextSource) => {
         const current = activeTab();
         if (!current || current.id !== tab.id) return;
+        if (nextSource === current.content) return;
+        pushUndoSnapshot(current, current.content);
         current.content = nextSource;
         syncDirty(current);
         current.outline = extractOutline(nextSource);
@@ -1192,7 +1233,7 @@ async function renderPreview(force = false): Promise<void> {
         updateStatus();
         updateWindowTitle();
         scheduleAutoSave(current);
-        if (state.sidebarPanel === "outline" || outlineSidebarOpen) renderSidebarPanels();
+        renderSidebarPanels();
         scheduleSessionSave();
       },
     });
@@ -1596,18 +1637,7 @@ function updateSidebarVisibility(): void {
   dom.app.classList.toggle("sidebar-hidden", !state.sidebarOpen);
   dom.sidebar.classList.toggle("collapsed", !state.sidebarOpen);
   dom.btnSidebar.setAttribute("aria-pressed", String(state.sidebarOpen));
-  dom.btnSidebar.title = state.sidebarOpen ? "Ocultar arquivos (Ctrl+\\)" : "Mostrar arquivos (Ctrl+\\)";
-
-  dom.sidebarRight.classList.toggle("collapsed", !outlineSidebarOpen);
-  dom.btnOutlineSidebar.setAttribute("aria-pressed", String(outlineSidebarOpen));
-  dom.btnOutlineSidebar.classList.toggle("active", outlineSidebarOpen);
-  dom.btnOutlineSidebar.title = outlineSidebarOpen ? "Ocultar sumário (Ctrl+Shift+O)" : "Mostrar sumário (Ctrl+Shift+O)";
-}
-
-function toggleOutlineSidebar(): void {
-  outlineSidebarOpen = !outlineSidebarOpen;
-  updateSidebarVisibility();
-  if (outlineSidebarOpen) renderSidebarPanels();
+  dom.btnSidebar.title = state.sidebarOpen ? "Ocultar sumário (Ctrl+\\)" : "Mostrar sumário (Ctrl+\\)";
 }
 
 function applyViewMode(): void {
@@ -1653,70 +1683,11 @@ function renderDocLabel(): void {
 }
 
 function syncSidebarTabs(): void {
-  dom.panelFiles.hidden = false;
   dom.panelOutline.hidden = false;
 }
 
 function renderSidebarPanels(): void {
   const active = activeTab();
-
-  const recents = state.settings.recentFiles ?? [];
-  const recentsHtml =
-    recents.length === 0
-      ? `<p class="panel-empty">Os arquivos abertos recentemente aparecem aqui.</p>`
-      : recents
-          .map(
-            (path) => `<button type="button" class="list-item" data-recent-path="${escapeHtml(path)}" title="${escapeHtml(path)}">
-              <span class="list-item-icon" data-icon="open"></span>
-              <span class="list-item-main">
-                <span class="list-item-title">${escapeHtml(basename(path))}</span>
-                <span class="list-item-sub">${escapeHtml(formatDisplayDir(path))}</span>
-              </span>
-            </button>`,
-          )
-          .join("");
-
-  // --- Folder files + Recents ---
-  const activeDir = active ? active.doc?.dir || (active.path ? dirname(active.path) : "") : "";
-  const activeDirLabel = active?.path ? formatDisplayDir(active.path) : "";
-  let filesHtml: string;
-  if (!active || !active.path || !activeDir) {
-    filesHtml = `
-      <div class="panel-heading"><span>Arquivos</span></div>
-      <div class="panel-empty">
-        <span>Salve o documento para ver os outros arquivos Markdown da pasta.</span>
-        <button type="button" class="btn btn-ghost" data-panel-action="open-files" data-icon="open"><span>Abrir arquivo…</span></button>
-      </div>`;
-  } else {
-    const currentKey = normalizePathKey(active.path);
-    const dir = state.folderDir || activeDir;
-    const list = state.folderFiles
-      .map((entry) => {
-        const current = normalizePathKey(entry.path) === currentKey;
-        return `<button type="button" class="list-item${current ? " active" : ""}" data-open-path="${escapeHtml(entry.path)}" title="${escapeHtml(entry.path)}"${current ? ' aria-current="page"' : ""}>
-          <span class="list-item-icon" data-icon="file-text"></span>
-          <span class="list-item-main"><span class="list-item-title">${escapeHtml(entry.rel)}</span></span>
-        </button>`;
-      })
-      .join("");
-    filesHtml = `
-      <div class="panel-heading">
-        <span>${escapeHtml(activeDirLabel || "Arquivos")} <span class="panel-count">${state.folderFiles.length}</span></span>
-        <button type="button" class="icon-btn icon-btn-plain panel-heading-btn" data-panel-action="refresh-files" title="Atualizar lista" aria-label="Atualizar lista de arquivos" data-icon="refresh"></button>
-      </div>
-      <div class="panel-list" role="list" title="${escapeHtml(dir)}">
-        ${list || `<p class="panel-empty">${state.folderLoading ? "Carregando…" : "Nenhum arquivo Markdown encontrado."}</p>`}
-      </div>`;
-  }
-  dom.panelFiles.innerHTML = `
-    ${filesHtml}
-    <div class="panel-heading panel-heading-spaced">
-      <span>Recentes <span class="panel-count">${recents.length}</span></span>
-      ${recents.length > 0 ? `<button type="button" class="panel-link-btn" data-panel-action="clear-recents" title="Limpar lista de recentes">Limpar</button>` : ""}
-    </div>
-    <div class="panel-list">${recentsHtml}</div>`;
-
-  // --- Outline ---
   let outlineHtml: string;
   if (!active) {
     outlineHtml = `<div class="panel-heading"><span>Sumário</span></div><p class="panel-empty">Nenhum documento aberto.</p>`;
@@ -1734,8 +1705,6 @@ function renderSidebarPanels(): void {
         .join("")}</div>`;
   }
   dom.panelOutline.innerHTML = outlineHtml;
-
-  hydrateIcons(dom.panelFiles);
   hydrateIcons(dom.panelOutline);
   syncSidebarTabs();
 }
@@ -1878,7 +1847,6 @@ function buildMenuHtml(): string {
   const bothModes = modes.includes("dark") && modes.includes("light");
   const targetMode = state.lastAppliedMode === "dark" ? "claro" : "escuro";
   const modeIcon = state.lastAppliedMode === "dark" ? "sun" : "moon";
-  const recents = (state.settings.recentFiles ?? []).slice(0, 5);
 
   let html = "";
   html += menuItemHtml("palette", "Paleta de comandos…", "menu", "Ctrl+P");
@@ -1899,16 +1867,6 @@ function buildMenuHtml(): string {
   html += menuItemHtml("toggle-auto-save", `Auto-save: ${state.settings.autoSave ? "Ligado" : "Desligado"}`, "save");
   html += menuItemHtml("toggle-mode", `Alternar para modo ${targetMode}`, modeIcon, "", !bothModes);
   html += menuItemHtml("settings", "Configurações…", "settings", "Ctrl+,");
-
-  if (recents.length > 0) {
-    html += `<div class="menu-sep" role="separator"></div><div class="menu-heading" role="presentation">Recentes</div>`;
-    for (const path of recents) {
-      html += `<button type="button" class="menu-item menu-recent" role="menuitem" tabindex="-1" data-menu-path="${escapeHtml(path)}" title="${escapeHtml(path)}">
-        <span class="menu-icon" data-icon="file-text"></span>
-        <span class="menu-label menu-recent-label"><span class="menu-recent-name">${escapeHtml(basename(path))}</span><span class="menu-recent-dir">${escapeHtml(formatDisplayDir(path))}</span></span>
-      </button>`;
-    }
-  }
   return html;
 }
 
@@ -2329,6 +2287,19 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     if (state.menuOpen) closeMenu(false);
   };
 
+  if (key === "z" || (key === "y" && !event.shiftKey)) {
+    const activeEl = document.activeElement as HTMLElement | null;
+    const inEditable =
+      activeEl &&
+      (activeEl.tagName === "TEXTAREA" || activeEl.tagName === "INPUT" || activeEl.isContentEditable);
+    if (!inEditable && state.viewMode !== "reading") {
+      event.preventDefault();
+      if (state.menuOpen) closeMenu(false);
+      if (key === "y" || event.shiftKey) redoActiveTab();
+      else undoActiveTab();
+      return;
+    }
+  }
   if (key === "p" || (key === "k" && !event.shiftKey)) {
     consume();
     openPalette();
@@ -2387,7 +2358,6 @@ function wireEvents(): void {
   if (eventsWired) return;
 
   dom.btnSidebar.addEventListener("click", () => toggleSidebar());
-  dom.btnOutlineSidebar.addEventListener("click", () => toggleOutlineSidebar());
   dom.btnNewTab.addEventListener("click", () => newTab());
   dom.tabStrip.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
@@ -2403,7 +2373,6 @@ function wireEvents(): void {
       activateTab(tabEl.dataset.topTabId ?? "", state.viewMode === "source" ? "editor" : "none");
     }
   });
-  dom.sidebarRight.addEventListener("click", handleSidebarClick);
   dom.btnMenu.addEventListener("click", (event) => {
     event.stopPropagation();
     toggleMenu();
@@ -2425,9 +2394,6 @@ function wireEvents(): void {
     void WailsWindow.ToggleMaximise().catch(() => undefined);
   });
 
-  const sidebarTabs = dom.sidebar.querySelector<HTMLElement>(".sidebar-switcher");
-  sidebarTabs?.addEventListener("click", handleSidebarTabClick);
-  sidebarTabs?.addEventListener("keydown", handleSidebarTabKeydown);
   dom.sidebar.addEventListener("click", handleSidebarClick);
 
   dom.docTitle.addEventListener("focus", handleDocTitleFocus);
@@ -2518,7 +2484,7 @@ function customFontExists(choice: string, fonts: FontInfo[]): boolean {
 }
 
 function mergeThemes(imported: ThemeInfo[] | null | undefined): ThemeInfo[] {
-  const builtins = builtinThemes();
+  const builtins = builtinThemes;
   const seen = new Set(builtins.map((theme) => theme.id));
   const extra: ThemeInfo[] = [];
   for (const theme of imported ?? []) {
@@ -2620,7 +2586,7 @@ async function boot(): Promise<void> {
     try {
       window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
         if (state.settings.mode === "system") {
-          void applySettings(state.settings).catch(() => undefined);
+          void updateSettings({ mode: "system" }).catch(() => undefined);
         }
       });
     } catch {

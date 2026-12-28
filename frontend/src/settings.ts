@@ -453,6 +453,7 @@ async function handleSettingsClick(event: MouseEvent): Promise<void> {
     }
     case "toggle-auto-save": {
       await runAction(async () => {
+        const ctx = hooks.context();
         await hooks.updateSettings({ autoSave: !ctx.settings.autoSave });
         renderSettings();
       });

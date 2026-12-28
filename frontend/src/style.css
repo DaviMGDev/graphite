@@ -101,34 +101,56 @@ button {
   background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+/* Standard fallback ONLY for engines without ::-webkit-scrollbar (Firefox).
+   Never apply scrollbar-width/color in Chromium/WebView2 or it disables
+   ::-webkit-scrollbar and brings back Windows arrow buttons. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent;
+  }
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-::-webkit-scrollbar-track {
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:start:decrement,
+*::-webkit-scrollbar-button:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
   background: transparent;
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
   border: 2px solid transparent;
   border-radius: 999px;
-  background-clip: padding-box;
+  background-clip: content-box;
+  min-height: 28px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-secondary) 72%, transparent);
   border: 2px solid transparent;
-  background-clip: padding-box;
+  background-clip: content-box;
 }
 
-::-webkit-scrollbar-corner {
+*::-webkit-scrollbar-thumb:active {
+  background: var(--text-secondary);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
   background: transparent;
 }
 
@@ -1519,8 +1541,8 @@ kbd {
 }
 
 .markdown-body li.task-item {
-  margin-left: -1.45em;
-  list-style: none;
+  margin-left: 0;
+  list-style: none !important;
 }
 
 .markdown-body .task-checkbox {
@@ -4683,4 +4705,209 @@ table.obsidian-table {
   grid-column: 1 / -1;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+/* ==========================================================================
+   V4 Polish: Tight Tabs, Aligned Settings Nav, Crisp Checkboxes, Pure
+   Google Sheets Table, Multi-Block Drag Indicators, Trash Icon
+   ========================================================================== */
+
+.titlebar {
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+.brand-toggle-btn {
+  width: 30px !important;
+  height: 30px !important;
+}
+
+.titlebar-tabs {
+  align-items: flex-end !important;
+  padding: 0 6px 0 0 !important;
+}
+
+.tab-strip {
+  padding: 0 4px 2px 0 !important;
+  gap: 5px;
+}
+
+.tab-add-btn {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 2px;
+}
+
+.app-body {
+  padding: 2px var(--shell-pad) 5px var(--shell-pad) !important;
+  gap: 0 !important;
+}
+
+/* Settings nav buttons strictly left-aligned */
+.settings-nav-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 9px 12px !important;
+  text-align: left !important;
+  white-space: nowrap;
+}
+
+.settings-nav-btn .icon-svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+/* Checkbox alignment inside .md-block */
+.markdown-body ul:has(> li.task-item):not(:has(> li:not(.task-item))) {
+  list-style: none !important;
+  padding-left: 2px !important;
+}
+
+.markdown-body li > ul:has(> li.task-item):not(:has(> li:not(.task-item))) {
+  padding-left: 1.5em !important;
+}
+
+.markdown-body .task-checkbox:checked {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+.markdown-body .task-checkbox:checked::before {
+  border-left-color: var(--text-on-accent) !important;
+  border-bottom-color: var(--text-on-accent) !important;
+}
+
+/* Block delete trash icon & multi-block drag indicators */
+.block-delete-btn svg {
+  display: block;
+  pointer-events: none;
+}
+
+.md-block.drag-over-before {
+  box-shadow: inset 0 2.5px 0 var(--accent);
+}
+
+.md-block.drag-over-after {
+  box-shadow: inset 0 -2.5px 0 var(--accent);
+}
+
+.multi-drag-pill {
+  position: fixed;
+  top: -100px;
+  left: -100px;
+  padding: 4px 10px;
+  background: var(--text-primary);
+  color: var(--bg-panel);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Pure Google Sheets / Obsidian-style Table (NO handle bars!) */
+.obsidian-table-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  grid-template-rows: auto 22px;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.obsidian-table-scroll {
+  grid-column: 1;
+  grid-row: 1;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.markdown-body table.obsidian-table,
+table.obsidian-table {
+  width: 100%;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1.5px solid var(--border-strong) !important;
+  border-radius: var(--radius-sm);
+  background: var(--bg-editor) !important;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.obsidian-table th[data-c],
+.obsidian-table td[data-c] {
+  border: none !important;
+  border-right: 1px solid var(--border) !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 8px 12px;
+  min-width: 80px;
+  outline: none;
+  cursor: cell;
+}
+
+.obsidian-table th[data-c] {
+  background: var(--bg-hover);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--border-strong) !important;
+}
+
+.obsidian-table tr > :first-child {
+  border-left: none !important;
+}
+
+.obsidian-table tr > :last-child {
+  border-right: none !important;
+}
+
+.obsidian-table tbody tr:last-child > td[data-c],
+.obsidian-table:has(tbody:empty) thead tr > th[data-c] {
+  border-bottom: none !important;
+}
+
+.obsidian-table thead tr:first-child th:first-child {
+  border-top-left-radius: calc(var(--radius-sm) - 1px);
+}
+
+.obsidian-table thead tr:first-child th:last-child {
+  border-top-right-radius: calc(var(--radius-sm) - 1px);
+}
+
+.obsidian-table .cell-selected {
+  background: color-mix(in srgb, var(--accent, var(--text-primary)) 12%, transparent) !important;
+  --sel-color: var(--accent, var(--text-primary));
+  box-shadow:
+    inset 0 var(--sel-t, 0px) 0 0 var(--sel-color),
+    inset 0 var(--sel-b, 0px) 0 0 var(--sel-color),
+    inset var(--sel-l, 0px) 0 0 0 var(--sel-color),
+    inset var(--sel-r, 0px) 0 0 0 var(--sel-color);
+}
+
+.obsidian-table .cell-selected.sel-top { --sel-t: 2px; }
+.obsidian-table .cell-selected.sel-bottom { --sel-b: -2px; }
+.obsidian-table .cell-selected.sel-left { --sel-l: 2px; }
+.obsidian-table .cell-selected.sel-right { --sel-r: -2px; }
+
+.obsidian-table .cell-editing {
+  background: var(--bg-editor) !important;
+  box-shadow: inset 0 0 0 2px var(--accent, var(--text-primary)) !important;
+  cursor: text !important;
+}
+
+.table-edge-col {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0 !important;
+}
+
+.table-edge-row {
+  grid-column: 1;
+  grid-row: 2;
+  margin-left: 0 !important;
 }

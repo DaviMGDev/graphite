@@ -24,6 +24,11 @@ export interface SlashCommand {
   cursorOffset?: number;
 }
 
+const TRASH_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" class="block-delete-icon" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/>' +
+  "</svg>";
+
 export const SLASH_COMMANDS: SlashCommand[] = [
   { id: "h1", label: "Título 1", hint: "# ", insert: "# " },
   { id: "h2", label: "Título 2", hint: "## ", insert: "## " },
@@ -164,7 +169,6 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
       continue;
     }
 
-    // Auto-split headings, HRs, and tables even without blank lines
     if (/^#{1,6}\s/.test(trimmed) || /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       flush();
       blocks.push({ raw: line, isFirst: false });
@@ -220,7 +224,7 @@ function parseMarkdownTable(raw: string): ParsedTable | null {
     let s = line.trim();
     if (s.startsWith("|")) s = s.slice(1);
     if (s.endsWith("|")) s = s.slice(0, -1);
-    return s.split("|").map((c) => c.trim());
+    return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
   };
   const headers = splitRow(lines[0]);
   const sep = splitRow(lines[1]);
@@ -398,24 +402,41 @@ function closeContextMenu(): void {
   }
 }
 
-function showContextMenu(x: number, y: number, items: { label: string; action: () => void; disabled?: boolean }[]): void {
+interface CtxMenuItem {
+  label?: string;
+  sep?: boolean;
+  action?: () => void;
+  disabled?: boolean;
+}
+
+function showContextMenu(x: number, y: number, items: CtxMenuItem[]): void {
   closeContextMenu();
   const menu = document.createElement("div");
   menu.className = "dropdown-menu table-ctx-menu";
   menu.style.position = "fixed";
   menu.style.zIndex = "400";
-  menu.style.minWidth = "210px";
+  menu.style.minWidth = "220px";
   menu.style.width = "max-content";
+  menu.style.maxHeight = "calc(100vh - 16px)";
+  menu.style.overflowY = "auto";
   for (const item of items) {
+    if (item.sep) {
+      const sep = document.createElement("div");
+      sep.className = "menu-sep";
+      sep.setAttribute("role", "separator");
+      menu.appendChild(sep);
+      continue;
+    }
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "menu-item";
     btn.disabled = Boolean(item.disabled);
-    btn.textContent = item.label;
+    btn.textContent = item.label ?? "";
     btn.addEventListener("mousedown", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       closeContextMenu();
-      item.action();
+      item.action?.();
     });
     menu.appendChild(btn);
   }
@@ -459,7 +480,8 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
   }
 
-  let dragIndex = -1;
+  let draggedIds = new Set<string>();
+  let dragDropAfter = false;
   let suppressNextClick = false;
   const selectedBlockIds = new Set<string>();
 
@@ -474,7 +496,10 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
 
   const clearBlockSelection = (): void => {
     selectedBlockIds.clear();
-    container.querySelectorAll(".md-block.block-selected").forEach((el) => el.classList.remove("block-selected"));
+    container.querySelectorAll(".md-block.block-selected").forEach((el) => {
+      el.classList.remove("block-selected");
+      (el as HTMLElement).draggable = false;
+    });
   };
 
   const renderAll = (focusIndex = -1, cursorPos?: number): void => {
@@ -483,13 +508,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     container.innerHTML = "";
 
     blocks.forEach((block, idx) => {
+      const isSelected = selectedBlockIds.has(block.id);
       const wrap = document.createElement("div");
-      wrap.className = `md-block${block.type === "table" ? " table-block" : ""}${selectedBlockIds.has(block.id) ? " block-selected" : ""}`;
+      wrap.className = `md-block${block.type === "table" ? " table-block" : ""}${isSelected ? " block-selected" : ""}`;
       wrap.dataset.blockIndex = String(idx);
       wrap.dataset.blockId = block.id;
-      wrap.draggable = false;
+      wrap.draggable = selectedBlockIds.size > 1 && isSelected;
 
-      // Left gutter: + insert below, drag handle, delete block
+      // Left gutter: + insert below, drag handle, trash delete button
       const gutter = document.createElement("div");
       gutter.className = "block-gutter";
       gutter.contentEditable = "false";
@@ -508,7 +534,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
 
       const handle = document.createElement("span");
       handle.className = "drag-handle";
-      handle.title = "Arrastar para reordenar";
+      handle.title = selectedBlockIds.size > 1 && isSelected ? `Arrastar ${selectedBlockIds.size} blocos` : "Arrastar para reordenar";
       handle.textContent = "⋮⋮";
       handle.addEventListener("mousedown", () => {
         wrap.draggable = true;
@@ -518,10 +544,12 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       delBtn.type = "button";
       delBtn.className = "block-delete-btn";
       delBtn.title = "Excluir bloco";
-      delBtn.textContent = "×";
+      delBtn.setAttribute("aria-label", "Excluir bloco");
+      delBtn.innerHTML = TRASH_ICON_SVG;
       delBtn.addEventListener("mousedown", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        selectedBlockIds.delete(block.id);
         if (blocks.length <= 1) {
           blocks[0] = { id: nextBlockId(), raw: "", type: "paragraph" };
         } else {
@@ -534,36 +562,77 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       gutter.append(addBtn, handle, delBtn);
       wrap.appendChild(gutter);
 
-      // Drag & drop reorder (only initiated via .drag-handle)
+      // Single or Multi-block Drag & Drop reorder
       wrap.addEventListener("dragstart", (e) => {
-        dragIndex = idx;
-        wrap.classList.add("dragging");
-        e.dataTransfer?.setData("text/plain", String(idx));
+        if (selectedBlockIds.size > 1 && selectedBlockIds.has(block.id)) {
+          draggedIds = new Set(selectedBlockIds);
+        } else {
+          draggedIds = new Set([block.id]);
+        }
+        container.querySelectorAll<HTMLElement>(".md-block").forEach((el) => {
+          if (el.dataset.blockId && draggedIds.has(el.dataset.blockId)) {
+            el.classList.add("dragging");
+          }
+        });
+        if (draggedIds.size > 1 && e.dataTransfer) {
+          const pill = document.createElement("div");
+          pill.className = "multi-drag-pill";
+          pill.textContent = `${draggedIds.size} blocos`;
+          document.body.appendChild(pill);
+          e.dataTransfer.setDragImage(pill, 16, 16);
+          requestAnimationFrame(() => pill.remove());
+        }
+        e.dataTransfer?.setData("text/plain", block.id);
       });
+
       wrap.addEventListener("dragend", () => {
-        dragIndex = -1;
-        wrap.draggable = false;
-        container.querySelectorAll(".md-block").forEach((el) => el.classList.remove("dragging", "drag-over"));
+        draggedIds.clear();
+        container.querySelectorAll<HTMLElement>(".md-block").forEach((el) => {
+          el.classList.remove("dragging", "drag-over-before", "drag-over-after");
+          const id = el.dataset.blockId ?? "";
+          el.draggable = selectedBlockIds.size > 1 && selectedBlockIds.has(id);
+        });
       });
+
       wrap.addEventListener("dragover", (e) => {
-        if (dragIndex < 0 || dragIndex === idx) return;
+        if (draggedIds.size === 0 || draggedIds.has(block.id)) return;
         e.preventDefault();
-        wrap.classList.add("drag-over");
+        const rect = wrap.getBoundingClientRect();
+        dragDropAfter = e.clientY > rect.top + rect.height / 2;
+        container.querySelectorAll(".md-block").forEach((el) => el.classList.remove("drag-over-before", "drag-over-after"));
+        wrap.classList.add(dragDropAfter ? "drag-over-after" : "drag-over-before");
       });
-      wrap.addEventListener("dragleave", () => wrap.classList.remove("drag-over"));
+
+      wrap.addEventListener("dragleave", (e) => {
+        if (e.relatedTarget instanceof Node && wrap.contains(e.relatedTarget)) return;
+        wrap.classList.remove("drag-over-before", "drag-over-after");
+      });
+
       wrap.addEventListener("drop", (e) => {
         e.preventDefault();
-        wrap.classList.remove("drag-over");
-        if (dragIndex < 0 || dragIndex === idx) return;
-        const [moved] = blocks.splice(dragIndex, 1);
-        blocks.splice(idx, 0, moved);
-        dragIndex = -1;
+        e.stopPropagation();
+        wrap.classList.remove("drag-over-before", "drag-over-after");
+        if (draggedIds.size === 0 || draggedIds.has(block.id)) return;
+        const moved = blocks.filter((b) => draggedIds.has(b.id));
+        const remaining = blocks.filter((b) => !draggedIds.has(b.id));
+        const targetPos = remaining.findIndex((b) => b.id === block.id);
+        if (targetPos < 0) return;
+        const insertAt = dragDropAfter ? targetPos + 1 : targetPos;
+        remaining.splice(insertAt, 0, ...moved);
+        const changed = remaining.some((b, i) => b.id !== blocks[i].id);
+        draggedIds.clear();
+        if (!changed) return;
+        blocks.length = 0;
+        blocks.push(...remaining);
+        blocks.forEach((b, i) => {
+          b.type = classifyBlock(b.raw, i === 0);
+        });
         commit();
         renderAll();
       });
 
       const openRawEdit = (initialCursor?: number): void => {
-        if (block.type === "table") return; // Tables are ALWAYS rendered in Preview mode.
+        if (block.type === "table") return;
         if (wrap.classList.contains("editing")) return;
         clearBlockSelection();
         wrap.classList.add("editing");
@@ -602,14 +671,11 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
 
         ta.addEventListener("keydown", (e) => {
           if (isSlashMenuOpen()) return;
-
           if (e.key === "Escape") {
             e.preventDefault();
             ta.blur();
             return;
           }
-
-          // Smart Backspace at start of empty block
           if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0 && ta.value === "" && blocks.length > 1) {
             e.preventDefault();
             closed = true;
@@ -621,14 +687,11 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             renderAll(prevIdx, prevLen);
             return;
           }
-
-          // Smart Enter continuity
           if (e.key === "Enter" && !e.shiftKey) {
             const val = ta.value;
             const start = ta.selectionStart;
             const end = ta.selectionEnd;
 
-            // Code & math blocks keep newlines (Ctrl+Enter exits)
             if (block.type === "code" || block.type === "mermaid" || block.type === "math") {
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
@@ -637,18 +700,15 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               return;
             }
 
-            // Find current line
             const lineStart = val.lastIndexOf("\n", start - 1) + 1;
             const lineEndIdx = val.indexOf("\n", start);
             const lineEnd = lineEndIdx < 0 ? val.length : lineEndIdx;
             const currentLine = val.slice(lineStart, lineEnd);
 
-            // Checklists: - [ ] / - [x]
             const todoMatch = /^(\s*)([-*+])\s+\[([ xX])\](\s*)(.*)$/.exec(currentLine);
             if (todoMatch) {
               e.preventDefault();
               if (!todoMatch[5].trim()) {
-                // Double-Enter exit
                 const before = val.slice(0, lineStart).replace(/\n$/, "");
                 const after = val.slice(lineEnd).replace(/^\n/, "");
                 closed = true;
@@ -674,7 +734,6 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               return;
             }
 
-            // Bullet lists
             const ulMatch = /^(\s*)([-*+])\s+(.*)$/.exec(currentLine);
             if (ulMatch) {
               e.preventDefault();
@@ -704,7 +763,6 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               return;
             }
 
-            // Ordered lists
             const olMatch = /^(\s*)(\d+)([.)])\s+(.*)$/.exec(currentLine);
             if (olMatch) {
               e.preventDefault();
@@ -735,7 +793,6 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               return;
             }
 
-            // Blockquotes / callouts
             const qMatch = /^(\s*>+\s?)(.*)$/.exec(currentLine);
             if (qMatch) {
               e.preventDefault();
@@ -758,7 +815,6 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
               return;
             }
 
-            // Standard paragraph / heading / empty block: split into new block
             e.preventDefault();
             closed = true;
             cleanupSlash();
@@ -822,13 +878,15 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         }
       }
 
-      // Obsidian-style Interactive Table Block (ALWAYS rendered as table in Preview)
+      // Google Sheets / Obsidian-pure Table Block (ALWAYS rendered as table in Preview)
       if (block.type === "table") {
         const parsed = parseMarkdownTable(block.raw);
         if (parsed) {
           wrap.appendChild(
-            createObsidianTable(
+            createSpreadsheetTable(
               parsed,
+              signal,
+              clearBlockSelection,
               (updated) => {
                 block.raw = serializeMarkdownTable(updated);
                 commit();
@@ -839,6 +897,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
                 renderAll();
               },
               () => {
+                selectedBlockIds.delete(block.id);
                 if (blocks.length <= 1) blocks[0] = { id: nextBlockId(), raw: "", type: "paragraph" };
                 else blocks.splice(idx, 1);
                 commit();
@@ -911,7 +970,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     void renderMermaidIn(container, mode, generation, isCurrent);
   };
 
-  // Rectangular marquee selection of blocks
+  // Rectangular marquee selection of blocks (does not hijack dragging selected blocks)
   let marqueeEl: HTMLElement | null = null;
   let startX = 0;
   let startY = 0;
@@ -924,7 +983,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       const target = e.target as HTMLElement | null;
       if (
         !target ||
-        target.closest(".block-textarea, .obsidian-table, .block-gutter, [contenteditable], a, button, input, .slash-menu")
+        target.closest(".block-textarea, .obsidian-table, .block-gutter, [contenteditable], a, button, input, .slash-menu, .md-block.block-selected")
       ) {
         return;
       }
@@ -977,6 +1036,10 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         }
         if (draggingMarquee) {
           suppressNextClick = true;
+          container.querySelectorAll<HTMLElement>(".md-block").forEach((el) => {
+            const id = el.dataset.blockId ?? "";
+            el.draggable = selectedBlockIds.size > 1 && selectedBlockIds.has(id);
+          });
           window.setTimeout(() => (suppressNextClick = false), 50);
         }
       };
@@ -1020,18 +1083,27 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     { signal },
   );
 
-  // Close context menu on outside click / scroll / Escape
-  document.addEventListener("pointerdown", () => closeContextMenu(), { signal });
+  // Close context menu on outside click / scroll / Escape (guard against closing before menu button click)
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (activeCtxMenu && e.target instanceof Node && activeCtxMenu.contains(e.target)) return;
+      closeContextMenu();
+    },
+    { signal },
+  );
   document.addEventListener("keydown", (e) => e.key === "Escape" && closeContextMenu(), { signal });
   editorArea.addEventListener("scroll", () => closeContextMenu(), { signal, passive: true });
 
   renderAll();
 }
 
-// ---------- Obsidian-Style Interactive Table (NO dock, NO outer double border) ----------
+// ---------- Google Sheets / Obsidian-Style Table (NO handle bars!) ----------
 
-function createObsidianTable(
+function createSpreadsheetTable(
   parsed: ParsedTable,
+  signal: AbortSignal,
+  clearBlockSelection: () => void,
   onSilentUpdate: (t: ParsedTable) => void,
   onStructureChange: () => void,
   onDeleteTable: () => void,
@@ -1040,50 +1112,98 @@ function createObsidianTable(
   outer.className = "block-body obsidian-table-outer";
   outer.tabIndex = -1;
 
-  let selRow: number | null = null;
-  let selCol: number | null = null;
-  let anchorCell: [number, number] | null = null;
-  const selectedCells = new Set<string>();
+  let anchor: { r: number; c: number } | null = null;
+  let focusCell: { r: number; c: number } | null = null;
+  let editingCell: { r: number; c: number } | null = null;
+  let editingOriginalText = "";
 
-  const clearSelection = (): void => {
-    selRow = null;
-    selCol = null;
-    selectedCells.clear();
-    table.querySelectorAll(".row-selected, .col-selected, .cell-selected").forEach((el) => {
-      el.classList.remove("row-selected", "col-selected", "cell-selected");
-    });
+  const totalRows = (): number => parsed.rows.length + 1;
+  const totalCols = (): number => parsed.headers.length;
+
+  const getCellText = (r: number, c: number): string => (r === 0 ? parsed.headers[c] ?? "" : parsed.rows[r - 1]?.[c] ?? "");
+  const setCellText = (r: number, c: number, val: string): void => {
+    if (r === 0) parsed.headers[c] = val;
+    else if (parsed.rows[r - 1]) parsed.rows[r - 1][c] = val;
   };
+
+  const getRange = (): { rMin: number; rMax: number; cMin: number; cMax: number } | null => {
+    if (!anchor || !focusCell) return null;
+    return {
+      rMin: Math.min(anchor.r, focusCell.r),
+      rMax: Math.max(anchor.r, focusCell.r),
+      cMin: Math.min(anchor.c, focusCell.c),
+      cMax: Math.max(anchor.c, focusCell.c),
+    };
+  };
+
+  const getCellEl = (r: number, c: number): HTMLElement | null =>
+    table.querySelector<HTMLElement>(`[data-r="${r}"][data-c="${c}"]`);
 
   const applySelectionUI = (): void => {
-    table.querySelectorAll(".row-selected, .col-selected, .cell-selected").forEach((el) => {
-      el.classList.remove("row-selected", "col-selected", "cell-selected");
+    table.querySelectorAll(".cell-selected, .sel-top, .sel-bottom, .sel-left, .sel-right, .cell-anchor").forEach((el) => {
+      el.classList.remove("cell-selected", "sel-top", "sel-bottom", "sel-left", "sel-right", "cell-anchor");
     });
-    if (selRow !== null) {
-      table.querySelectorAll(`[data-r="${selRow}"]`).forEach((el) => el.classList.add("row-selected"));
-    } else if (selCol !== null) {
-      table.querySelectorAll(`[data-c="${selCol}"]`).forEach((el) => el.classList.add("col-selected"));
-    } else {
-      selectedCells.forEach((key) => {
-        const [r, c] = key.split(":");
-        table.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add("cell-selected");
-      });
+    const range = getRange();
+    if (!range) return;
+    for (let r = range.rMin; r <= range.rMax; r++) {
+      for (let c = range.cMin; c <= range.cMax; c++) {
+        const el = getCellEl(r, c);
+        if (!el) continue;
+        el.classList.add("cell-selected");
+        if (r === range.rMin) el.classList.add("sel-top");
+        if (r === range.rMax) el.classList.add("sel-bottom");
+        if (c === range.cMin) el.classList.add("sel-left");
+        if (c === range.cMax) el.classList.add("sel-right");
+        if (anchor && r === anchor.r && c === anchor.c) el.classList.add("cell-anchor");
+      }
     }
   };
 
-  const selectRange = (a: [number, number], b: [number, number]): void => {
-    selRow = null;
-    selCol = null;
-    selectedCells.clear();
-    const rMin = Math.min(a[0], b[0]);
-    const rMax = Math.max(a[0], b[0]);
-    const cMin = Math.min(a[1], b[1]);
-    const cMax = Math.max(a[1], b[1]);
-    for (let r = rMin; r <= rMax; r++) {
-      for (let c = cMin; c <= cMax; c++) {
-        selectedCells.add(`${r}:${c}`);
-      }
-    }
+  const clearSelection = (): void => {
+    anchor = null;
+    focusCell = null;
     applySelectionUI();
+  };
+
+  const commitEditingCell = (): void => {
+    if (!editingCell) return;
+    const { r, c } = editingCell;
+    const el = getCellEl(r, c);
+    editingCell = null;
+    if (!el) return;
+    const next = el.textContent ?? "";
+    el.contentEditable = "false";
+    el.classList.remove("cell-editing");
+    if (next !== editingOriginalText) {
+      setCellText(r, c, next);
+      onSilentUpdate(parsed);
+    }
+  };
+
+  const startEditingCell = (r: number, c: number, replaceWith?: string): void => {
+    if (editingCell && editingCell.r === r && editingCell.c === c) return;
+    commitEditingCell();
+    const el = getCellEl(r, c);
+    if (!el) return;
+    anchor = { r, c };
+    focusCell = { r, c };
+    applySelectionUI();
+    editingCell = { r, c };
+    editingOriginalText = getCellText(r, c);
+    el.contentEditable = "true";
+    el.classList.add("cell-editing");
+    if (replaceWith !== undefined) {
+      el.textContent = replaceWith;
+    }
+    el.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
   };
 
   const grid = document.createElement("div");
@@ -1095,85 +1215,145 @@ function createObsidianTable(
   const table = document.createElement("table");
   table.className = "md-table obsidian-table";
 
-  const openTableCtx = (e: MouseEvent, rowIdx: number, colIdx: number): void => {
+  const openTableCtx = (e: MouseEvent, r: number, c: number): void => {
     e.preventDefault();
     e.stopPropagation();
+    commitEditingCell();
+    const existing = getRange();
+    if (!existing || r < existing.rMin || r > existing.rMax || c < existing.cMin || c > existing.cMax) {
+      anchor = { r, c };
+      focusCell = { r, c };
+      applySelectionUI();
+    }
+    const range = getRange()!;
+    const bodyStart = Math.max(0, range.rMin - 1);
+    const bodyEnd = range.rMax - 1;
+    const hasBodyRows = range.rMax >= 1;
+    const rowCount = hasBodyRows ? bodyEnd - bodyStart + 1 : 0;
+    const colCount = range.cMax - range.cMin + 1;
+
     showContextMenu(e.clientX, e.clientY, [
       {
-        label: "Inserir linha acima",
+        label: "Mover linha para cima",
+        disabled: !hasBodyRows || bodyStart <= 0,
         action: () => {
-          const at = Math.max(0, rowIdx);
-          parsed.rows.splice(at, 0, parsed.headers.map(() => ""));
+          const slice = parsed.rows.splice(bodyStart, rowCount);
+          parsed.rows.splice(bodyStart - 1, 0, ...slice);
+          onStructureChange();
+        },
+      },
+      {
+        label: "Mover linha para baixo",
+        disabled: !hasBodyRows || bodyEnd >= parsed.rows.length - 1,
+        action: () => {
+          const slice = parsed.rows.splice(bodyStart, rowCount);
+          parsed.rows.splice(bodyStart + 1, 0, ...slice);
+          onStructureChange();
+        },
+      },
+      {
+        label: "Mover coluna para a esquerda",
+        disabled: range.cMin <= 0,
+        action: () => {
+          const hs = parsed.headers.splice(range.cMin, colCount);
+          parsed.headers.splice(range.cMin - 1, 0, ...hs);
+          const as = parsed.aligns.splice(range.cMin, colCount);
+          parsed.aligns.splice(range.cMin - 1, 0, ...as);
+          parsed.rows.forEach((row) => {
+            const cs = row.splice(range.cMin, colCount);
+            row.splice(range.cMin - 1, 0, ...cs);
+          });
+          onStructureChange();
+        },
+      },
+      {
+        label: "Mover coluna para a direita",
+        disabled: range.cMax >= totalCols() - 1,
+        action: () => {
+          const hs = parsed.headers.splice(range.cMin, colCount);
+          parsed.headers.splice(range.cMin + 1, 0, ...hs);
+          const as = parsed.aligns.splice(range.cMin, colCount);
+          parsed.aligns.splice(range.cMin + 1, 0, ...as);
+          parsed.rows.forEach((row) => {
+            const cs = row.splice(range.cMin, colCount);
+            row.splice(range.cMin + 1, 0, ...cs);
+          });
+          onStructureChange();
+        },
+      },
+      { sep: true },
+      {
+        label: "Inserir linha acima",
+        disabled: range.rMin === 0,
+        action: () => {
+          parsed.rows.splice(bodyStart, 0, parsed.headers.map(() => ""));
           onStructureChange();
         },
       },
       {
         label: "Inserir linha abaixo",
         action: () => {
-          const at = rowIdx < 0 ? 0 : rowIdx + 1;
-          parsed.rows.splice(at, 0, parsed.headers.map(() => ""));
+          parsed.rows.splice(range.rMax === 0 ? 0 : range.rMax, 0, parsed.headers.map(() => ""));
           onStructureChange();
         },
       },
       {
         label: "Inserir coluna à esquerda",
         action: () => {
-          parsed.headers.splice(colIdx, 0, "Coluna");
-          parsed.aligns.splice(colIdx, 0, "left");
-          parsed.rows.forEach((r) => r.splice(colIdx, 0, ""));
+          parsed.headers.splice(range.cMin, 0, "Coluna");
+          parsed.aligns.splice(range.cMin, 0, "left");
+          parsed.rows.forEach((row) => row.splice(range.cMin, 0, ""));
           onStructureChange();
         },
       },
       {
         label: "Inserir coluna à direita",
         action: () => {
-          parsed.headers.splice(colIdx + 1, 0, "Coluna");
-          parsed.aligns.splice(colIdx + 1, 0, "left");
-          parsed.rows.forEach((r) => r.splice(colIdx + 1, 0, ""));
+          parsed.headers.splice(range.cMax + 1, 0, "Coluna");
+          parsed.aligns.splice(range.cMax + 1, 0, "left");
+          parsed.rows.forEach((row) => row.splice(range.cMax + 1, 0, ""));
           onStructureChange();
         },
       },
+      { sep: true },
       {
         label: "Alinhar à esquerda",
         action: () => {
-          parsed.aligns[colIdx] = "left";
+          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "left";
           onStructureChange();
         },
       },
       {
-        label: "Centralizar coluna",
+        label: "Centralizar",
         action: () => {
-          parsed.aligns[colIdx] = "center";
+          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "center";
           onStructureChange();
         },
       },
       {
         label: "Alinhar à direita",
         action: () => {
-          parsed.aligns[colIdx] = "right";
+          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "right";
+          onStructureChange();
+        },
+      },
+      { sep: true },
+      {
+        label: rowCount > 1 ? `Excluir ${rowCount} linhas` : "Excluir linha",
+        disabled: !hasBodyRows,
+        action: () => {
+          parsed.rows.splice(bodyStart, rowCount);
           onStructureChange();
         },
       },
       {
-        label: "Excluir linha",
-        disabled: rowIdx < 0,
+        label: colCount > 1 ? `Excluir ${colCount} colunas` : "Excluir coluna",
+        disabled: totalCols() - colCount < 1,
         action: () => {
-          if (rowIdx >= 0) {
-            parsed.rows.splice(rowIdx, 1);
-            onStructureChange();
-          }
-        },
-      },
-      {
-        label: "Excluir coluna",
-        disabled: parsed.headers.length <= 1,
-        action: () => {
-          if (parsed.headers.length > 1) {
-            parsed.headers.splice(colIdx, 1);
-            parsed.aligns.splice(colIdx, 1);
-            parsed.rows.forEach((r) => r.splice(colIdx, 1));
-            onStructureChange();
-          }
+          parsed.headers.splice(range.cMin, colCount);
+          parsed.aligns.splice(range.cMin, colCount);
+          parsed.rows.forEach((row) => row.splice(range.cMin, colCount));
+          onStructureChange();
         },
       },
       {
@@ -1183,36 +1363,21 @@ function createObsidianTable(
     ]);
   };
 
-  // Mouse-drag rectangular selection across cells (preserves single-cell text selection)
-  const attachCellPointer = (el: HTMLElement, rIdx: number, cIdx: number): void => {
-    el.addEventListener("input", () => {
-      if (rIdx === -1) parsed.headers[cIdx] = el.textContent ?? "";
-      else parsed.rows[rIdx][cIdx] = el.textContent ?? "";
-      onSilentUpdate(parsed);
-    });
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        const nextCell = table.querySelector<HTMLElement>(`[data-r="${rIdx + 1}"][data-c="${cIdx}"]`);
-        nextCell?.focus();
-      }
-    });
-    el.addEventListener("paste", (e) => {
-      e.preventDefault();
-      const text = e.clipboardData?.getData("text/plain") ?? "";
-      document.execCommand("insertText", false, text);
-    });
-    el.addEventListener("contextmenu", (e) => openTableCtx(e, rIdx, cIdx));
+  const attachCellEvents = (el: HTMLElement, r: number, c: number): void => {
     el.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
-      if (e.shiftKey && anchorCell) {
-        e.preventDefault();
-        selectRange(anchorCell, [rIdx, cIdx]);
-        return;
+      if (editingCell && editingCell.r === r && editingCell.c === c) return;
+      commitEditingCell();
+      e.preventDefault();
+      clearBlockSelection();
+      if (e.shiftKey && anchor) {
+        focusCell = { r, c };
+      } else {
+        anchor = { r, c };
+        focusCell = { r, c };
       }
-      const startRC: [number, number] = [rIdx, cIdx];
-      anchorCell = startRC;
-      let isRect = false;
+      applySelectionUI();
+      outer.focus({ preventScroll: true });
 
       const onMove = (me: MouseEvent): void => {
         const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
@@ -1220,204 +1385,230 @@ function createObsidianTable(
         if (!cell || !table.contains(cell)) return;
         const nr = Number(cell.dataset.r);
         const nc = Number(cell.dataset.c);
-        if (!isRect && (nr !== startRC[0] || nc !== startRC[1])) {
-          isRect = true;
-          window.getSelection()?.removeAllRanges();
-          table.classList.add("is-rect-selecting");
+        if (!focusCell || nr !== focusCell.r || nc !== focusCell.c) {
+          focusCell = { r: nr, c: nc };
+          applySelectionUI();
         }
-        if (isRect) selectRange(startRC, [nr, nc]);
       };
 
       const onUp = (): void => {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
-        table.classList.remove("is-rect-selecting");
-        if (isRect) outer.focus({ preventScroll: true });
       };
 
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
     });
+
+    el.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      startEditingCell(r, c);
+    });
+
+    el.addEventListener("contextmenu", (e) => openTableCtx(e, r, c));
+
+    el.addEventListener("keydown", (e) => {
+      if (!editingCell || editingCell.r !== r || editingCell.c !== c) return;
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        commitEditingCell();
+        const nr = Math.min(totalRows() - 1, r + 1);
+        anchor = { r: nr, c };
+        focusCell = { r: nr, c };
+        applySelectionUI();
+        outer.focus({ preventScroll: true });
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        commitEditingCell();
+        let nc = c + (e.shiftKey ? -1 : 1);
+        let nr = r;
+        if (nc >= totalCols()) {
+          nc = 0;
+          nr = Math.min(totalRows() - 1, r + 1);
+        } else if (nc < 0) {
+          nc = totalCols() - 1;
+          nr = Math.max(0, r - 1);
+        }
+        anchor = { r: nr, c: nc };
+        focusCell = { r: nr, c: nc };
+        applySelectionUI();
+        outer.focus({ preventScroll: true });
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        el.textContent = editingOriginalText;
+        editingCell = null;
+        el.contentEditable = "false";
+        el.classList.remove("cell-editing");
+        outer.focus({ preventScroll: true });
+      }
+    });
+
+    el.addEventListener("blur", () => {
+      if (editingCell && editingCell.r === r && editingCell.c === c) {
+        commitEditingCell();
+      }
+    });
+
+    el.addEventListener("paste", (e) => {
+      if (!editingCell || editingCell.r !== r || editingCell.c !== c) return;
+      e.preventDefault();
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      document.execCommand("insertText", false, text);
+    });
   };
 
-  // Delete / Backspace for selected row, column, or multi-cell range
+  // Spreadsheet keyboard navigation, edit start, and clear cells on outer
   outer.addEventListener("keydown", (e) => {
-    if (e.key !== "Delete" && e.key !== "Backspace") return;
-    if (selRow !== null) {
+    if (editingCell || !anchor || !focusCell) return;
+    if (e.key === "Escape") {
+      clearSelection();
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      parsed.rows.splice(selRow, 1);
-      onStructureChange();
-    } else if (selCol !== null && parsed.headers.length > 1) {
+      e.stopPropagation();
+      const range = getRange()!;
+      let changed = false;
+      for (let r = range.rMin; r <= range.rMax; r++) {
+        for (let c = range.cMin; c <= range.cMax; c++) {
+          if (getCellText(r, c) !== "") {
+            setCellText(r, c, "");
+            const el = getCellEl(r, c);
+            if (el) el.textContent = "";
+            changed = true;
+          }
+        }
+      }
+      if (changed) onSilentUpdate(parsed);
+      return;
+    }
+    if (e.key === "Enter" || e.key === "F2") {
       e.preventDefault();
-      parsed.headers.splice(selCol, 1);
-      parsed.aligns.splice(selCol, 1);
-      parsed.rows.forEach((r) => r.splice(selCol!, 1));
-      onStructureChange();
-    } else if (selectedCells.size > 1) {
+      e.stopPropagation();
+      startEditingCell(anchor.r, anchor.c);
+      return;
+    }
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
-      selectedCells.forEach((key) => {
-        const [rStr, cStr] = key.split(":");
-        const r = Number(rStr);
-        const c = Number(cStr);
-        if (r === -1) parsed.headers[c] = "";
-        else if (parsed.rows[r]) parsed.rows[r][c] = "";
-      });
-      onStructureChange();
+      const target = e.shiftKey ? focusCell : anchor;
+      let nr = target.r;
+      let nc = target.c;
+      if (e.key === "ArrowUp") nr = Math.max(0, nr - 1);
+      if (e.key === "ArrowDown") nr = Math.min(totalRows() - 1, nr + 1);
+      if (e.key === "ArrowLeft") nc = Math.max(0, nc - 1);
+      if (e.key === "ArrowRight") nc = Math.min(totalCols() - 1, nc + 1);
+      if (e.shiftKey) {
+        focusCell = { r: nr, c: nc };
+      } else {
+        anchor = { r: nr, c: nc };
+        focusCell = { r: nr, c: nc };
+      }
+      applySelectionUI();
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && e.key.length === 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      startEditingCell(anchor.r, anchor.c, e.key);
     }
   });
 
-  // Column selector / drag-to-reorder handles
-  const thead = document.createElement("thead");
-  const colHandleRow = document.createElement("tr");
-  colHandleRow.className = "table-col-handle-row";
-  const cornerTh = document.createElement("th");
-  cornerTh.className = "table-row-handle-cell";
-  colHandleRow.appendChild(cornerTh);
-
-  parsed.headers.forEach((_, cIdx) => {
-    const hth = document.createElement("th");
-    hth.className = "table-col-handle-cell";
-    hth.dataset.c = String(cIdx);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "table-handle-bar";
-    btn.title = "Clique para selecionar · Arraste para mover coluna";
-
-    btn.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      e.stopPropagation();
-      btn.setPointerCapture(e.pointerId);
-      const sx = e.clientX;
-      let dragging = false;
-      let targetCol = cIdx;
-
-      const onMove = (me: PointerEvent): void => {
-        if (!dragging && Math.abs(me.clientX - sx) >= 5) dragging = true;
-        if (!dragging) return;
-        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
-        const colEl = hit?.closest<HTMLElement>("[data-c]");
-        table.querySelectorAll(".table-drop-target-col").forEach((x) => x.classList.remove("table-drop-target-col"));
-        if (colEl && table.contains(colEl)) {
-          targetCol = Number(colEl.dataset.c);
-          table.querySelectorAll(`[data-c="${targetCol}"]`).forEach((x) => x.classList.add("table-drop-target-col"));
-        }
-      };
-
-      const onUp = (): void => {
-        btn.removeEventListener("pointermove", onMove);
-        btn.removeEventListener("pointerup", onUp);
-        table.querySelectorAll(".table-drop-target-col").forEach((x) => x.classList.remove("table-drop-target-col"));
-        if (dragging && targetCol !== cIdx) {
-          const [h] = parsed.headers.splice(cIdx, 1);
-          parsed.headers.splice(targetCol, 0, h);
-          const [a] = parsed.aligns.splice(cIdx, 1);
-          parsed.aligns.splice(targetCol, 0, a);
-          parsed.rows.forEach((r) => {
-            const [cell] = r.splice(cIdx, 1);
-            r.splice(targetCol, 0, cell);
-          });
-          onStructureChange();
-        } else {
-          const was = selCol === cIdx;
-          clearSelection();
-          if (!was) selCol = cIdx;
-          applySelectionUI();
-          outer.focus({ preventScroll: true });
-        }
-      };
-
-      btn.addEventListener("pointermove", onMove);
-      btn.addEventListener("pointerup", onUp);
-    });
-
-    hth.appendChild(btn);
-    colHandleRow.appendChild(hth);
+  // TSV Copy & Paste
+  outer.addEventListener("copy", (e) => {
+    if (editingCell) return;
+    const range = getRange();
+    if (!range) return;
+    e.preventDefault();
+    const lines: string[] = [];
+    for (let r = range.rMin; r <= range.rMax; r++) {
+      const cols: string[] = [];
+      for (let c = range.cMin; c <= range.cMax; c++) {
+        cols.push(getCellText(r, c).replace(/[\t\r\n]+/g, " "));
+      }
+      lines.push(cols.join("\t"));
+    }
+    e.clipboardData?.setData("text/plain", lines.join("\n"));
   });
-  thead.appendChild(colHandleRow);
 
-  // Header cells
+  outer.addEventListener("paste", (e) => {
+    if (editingCell || !anchor) return;
+    const raw = e.clipboardData?.getData("text/plain") ?? "";
+    if (!raw) return;
+    e.preventDefault();
+    const gridData = raw
+      .replace(/\r?\n$/, "")
+      .split(/\r?\n/)
+      .map((line) => line.split("\t"));
+    let grew = false;
+    const needCols = anchor.c + Math.max(...gridData.map((r) => r.length));
+    while (parsed.headers.length < needCols) {
+      parsed.headers.push(`Coluna ${parsed.headers.length + 1}`);
+      parsed.aligns.push("left");
+      parsed.rows.forEach((row) => row.push(""));
+      grew = true;
+    }
+    const needBodyRows = anchor.r + gridData.length - 1;
+    while (parsed.rows.length < needBodyRows) {
+      parsed.rows.push(parsed.headers.map(() => ""));
+      grew = true;
+    }
+    for (let dr = 0; dr < gridData.length; dr++) {
+      for (let dc = 0; dc < gridData[dr].length; dc++) {
+        const r = anchor.r + dr;
+        const c = anchor.c + dc;
+        setCellText(r, c, gridData[dr][dc]);
+        const el = getCellEl(r, c);
+        if (el) el.textContent = gridData[dr][dc];
+      }
+    }
+    if (grew) onStructureChange();
+    else onSilentUpdate(parsed);
+  });
+
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (activeCtxMenu && e.target instanceof Node && activeCtxMenu.contains(e.target)) return;
+      if (e.target instanceof Node && outer.contains(e.target)) return;
+      if (anchor || focusCell) {
+        commitEditingCell();
+        clearSelection();
+      }
+    },
+    { signal },
+  );
+
+  // Build pure data-only table (ZERO handle bars!)
+  const thead = document.createElement("thead");
   const htr = document.createElement("tr");
-  const headRowHandle = document.createElement("th");
-  headRowHandle.className = "table-row-handle-cell";
-  htr.appendChild(headRowHandle);
-
-  parsed.headers.forEach((h, cIdx) => {
+  parsed.headers.forEach((h, c) => {
     const th = document.createElement("th");
-    th.contentEditable = "true";
-    th.style.textAlign = parsed.aligns[cIdx];
-    th.dataset.r = "-1";
-    th.dataset.c = String(cIdx);
+    th.contentEditable = "false";
+    th.style.textAlign = parsed.aligns[c];
+    th.dataset.r = "0";
+    th.dataset.c = String(c);
     th.textContent = h;
-    attachCellPointer(th, -1, cIdx);
+    attachCellEvents(th, 0, c);
     htr.appendChild(th);
   });
   thead.appendChild(htr);
   table.appendChild(thead);
 
-  // Body rows with drag-to-reorder handles
   const tbody = document.createElement("tbody");
   parsed.rows.forEach((row, rIdx) => {
+    const r = rIdx + 1;
     const tr = document.createElement("tr");
-    const rHandleTd = document.createElement("td");
-    rHandleTd.className = "table-row-handle-cell";
-    rHandleTd.dataset.r = String(rIdx);
-    const rBtn = document.createElement("button");
-    rBtn.type = "button";
-    rBtn.className = "table-handle-bar vertical";
-    rBtn.title = "Clique para selecionar · Arraste para mover linha";
-
-    rBtn.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      e.stopPropagation();
-      rBtn.setPointerCapture(e.pointerId);
-      const sy = e.clientY;
-      let dragging = false;
-      let targetRow = rIdx;
-
-      const onMove = (me: PointerEvent): void => {
-        if (!dragging && Math.abs(me.clientY - sy) >= 5) dragging = true;
-        if (!dragging) return;
-        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
-        const rowEl = hit?.closest<HTMLElement>("tbody tr");
-        table.querySelectorAll(".table-drop-target-row").forEach((x) => x.classList.remove("table-drop-target-row"));
-        if (rowEl && table.contains(rowEl)) {
-          targetRow = Array.from(tbody.children).indexOf(rowEl);
-          rowEl.classList.add("table-drop-target-row");
-        }
-      };
-
-      const onUp = (): void => {
-        rBtn.removeEventListener("pointermove", onMove);
-        rBtn.removeEventListener("pointerup", onUp);
-        table.querySelectorAll(".table-drop-target-row").forEach((x) => x.classList.remove("table-drop-target-row"));
-        if (dragging && targetRow >= 0 && targetRow !== rIdx) {
-          const [moved] = parsed.rows.splice(rIdx, 1);
-          parsed.rows.splice(targetRow, 0, moved);
-          onStructureChange();
-        } else {
-          const was = selRow === rIdx;
-          clearSelection();
-          if (!was) selRow = rIdx;
-          applySelectionUI();
-          outer.focus({ preventScroll: true });
-        }
-      };
-
-      rBtn.addEventListener("pointermove", onMove);
-      rBtn.addEventListener("pointerup", onUp);
-    });
-
-    rHandleTd.appendChild(rBtn);
-    tr.appendChild(rHandleTd);
-
-    row.forEach((cell, cIdx) => {
+    row.forEach((cell, c) => {
       const td = document.createElement("td");
-      td.contentEditable = "true";
-      td.style.textAlign = parsed.aligns[cIdx];
-      td.dataset.r = String(rIdx);
-      td.dataset.c = String(cIdx);
+      td.contentEditable = "false";
+      td.style.textAlign = parsed.aligns[c];
+      td.dataset.r = String(r);
+      td.dataset.c = String(c);
       td.textContent = cell;
-      attachCellPointer(td, rIdx, cIdx);
+      attachCellEvents(td, r, c);
       tr.appendChild(td);
     });
     tbody.appendChild(tr);
@@ -1425,7 +1616,7 @@ function createObsidianTable(
   table.appendChild(tbody);
   scrollWrap.appendChild(table);
 
-  // Obsidian-style edge "+" buttons
+  // Obsidian-style edge "+" buttons (right edge = add column, bottom edge = add row)
   const edgeCol = document.createElement("button");
   edgeCol.type = "button";
   edgeCol.className = "table-edge-add table-edge-col";

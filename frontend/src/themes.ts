@@ -27,21 +27,18 @@ const GRAPHITE_CSS = `
   background-color: var(--bg-panel);
   background-image: none;
 }
+.titlebar {
+  background: transparent;
+}
 .sidebar {
   border-right: none;
   box-shadow: none;
 }
-.sidebar-switcher {
+.top-tab.active {
+  background: var(--bg-editor);
   border: 2px solid var(--border-strong);
-  background: var(--bg-elevated);
-  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
-}
-.switcher-btn.active {
-  background: var(--text-primary);
-  color: var(--bg-panel);
-  border: 1.5px solid var(--border-strong);
-  box-shadow: none;
+  color: var(--text-primary);
 }
 .list-item {
   border: 1.5px solid transparent;
@@ -49,7 +46,7 @@ const GRAPHITE_CSS = `
 }
 .list-item:hover {
   background: var(--bg-hover);
-  border-color: var(--border-strong);
+  border-color: var(--border);
 }
 .list-item.active {
   background: var(--bg-active);
@@ -62,14 +59,9 @@ const GRAPHITE_CSS = `
   background: var(--bg-editor);
   box-shadow: var(--shadow);
 }
-.headerbar .icon-btn {
-  border: 1.5px solid transparent;
-  background: transparent;
-  box-shadow: none;
-}
-.headerbar .icon-btn:hover {
+.titlebar-icon-btn:hover,
+.brand-toggle-btn:hover {
   background: var(--bg-hover);
-  border-color: var(--border-strong);
 }
 .btn {
   background: var(--bg-elevated);
@@ -89,10 +81,15 @@ const GRAPHITE_CSS = `
 .btn-primary {
   background: var(--accent);
   color: var(--text-on-accent);
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 .btn-primary:hover {
   background: var(--accent-hover);
+}
+.btn-danger {
+  background: var(--danger);
+  color: var(--text-on-accent);
+  border-color: var(--border-strong);
 }
 .btn-ghost {
   background: transparent;
@@ -104,6 +101,25 @@ const GRAPHITE_CSS = `
   border-color: var(--border);
   box-shadow: none;
   transform: none;
+}
+.settings-nav-btn.active {
+  background: var(--bg-active);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+}
+.segmented {
+  border: 2px solid var(--border-strong);
+  background: var(--bg-input);
+}
+.segmented-btn.active {
+  background: var(--text-primary);
+  color: var(--bg-panel);
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+.select, .switch-row, .about-card, .settings-details {
+  border: 1.5px solid var(--border-strong);
 }
 .doc-header {
   border-bottom: none;
@@ -147,9 +163,17 @@ const GRAPHITE_CSS = `
 }
 .theme-card.active,
 .icon-pack-card.active {
-  border-color: var(--border-strong);
+  border: 2px solid var(--border-strong);
   background: var(--bg-active);
+  box-shadow: var(--shadow);
+}
+.fm-card {
+  border: 2px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
+}
+.fm-chip {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
 }
 .markdown-body h1 {
   border-bottom: 1.5px solid var(--border);
@@ -170,6 +194,10 @@ const GRAPHITE_CSS = `
 .markdown-body .mermaid-block {
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+table.obsidian-table {
+  border: 2px solid var(--border-strong) !important;
   box-shadow: var(--shadow-sm);
 }
 .markdown-body table {
@@ -203,33 +231,31 @@ const GRAPHITE_CSS = `
 
 const GRAPHITE_DARK_TOKENS: Record<string, string> = {
   ...GRAPHITE_SHARED,
-  "--bg-app": "#161616",
-  "--bg-panel": "#161616",
-  "--bg-elevated": "#262626",
-  "--bg-editor": "#1F1F1F",
-  "--bg-hover": "#2C2C2C",
-  "--bg-active": "#343434",
-  "--bg-input": "#141414",
+  "--bg-app": "#141414",
+  "--bg-panel": "#141414",
+  "--bg-elevated": "#242424",
+  "--bg-editor": "#1C1C1C",
+  "--bg-hover": "#2A2A2A",
+  "--bg-active": "#323232",
+  "--bg-input": "#121212",
   "--text-primary": "#ECECEC",
   "--text-secondary": "#B2B2B2",
   "--text-muted": "#7C7C7C",
-  "--text-on-accent": "#141414",
-  "--border": "#383838",
-  "--border-strong": "#C8C8C8",
+  "--text-on-accent": "#121212",
+  "--border": "#323232",
+  "--border-strong": "#7A7A7A",
   "--accent": "#E6E6E6",
   "--accent-hover": "#FFFFFF",
   "--accent-soft": "rgba(255,255,255,.08)",
-  "--danger": "#D0D0D0",
+  "--danger": "#D8D8D8",
   "--warning": "#B8B8B8",
   "--success": "#DCDCDC",
   "--brutal-shadow": "#000000",
   "--shadow-sm": "2px 2px 0 var(--brutal-shadow)",
   "--shadow": "4px 4px 0 var(--brutal-shadow)",
   "--shadow-lg": "6px 6px 0 var(--brutal-shadow)",
-  "--paper-line": "rgba(255,255,255,.03)",
-  "--paper-dot": "rgba(255,255,255,.04)",
-  "--code-bg": "#181818",
-  "--code-border": "#383838",
+  "--code-bg": "#161616",
+  "--code-border": "#323232",
   "--hl-keyword": "#FFFFFF",
   "--hl-string": "#CFCFCF",
   "--hl-number": "#E0E0E0",
@@ -256,15 +282,13 @@ const GRAPHITE_LIGHT_TOKENS: Record<string, string> = {
   "--accent": "#1C1C1C",
   "--accent-hover": "#000000",
   "--accent-soft": "rgba(28,28,28,.07)",
-  "--danger": "#3A3A3A",
+  "--danger": "#262626",
   "--warning": "#525252",
   "--success": "#1C1C1C",
   "--brutal-shadow": "#141414",
   "--shadow-sm": "2px 2px 0 var(--brutal-shadow)",
   "--shadow": "4px 4px 0 var(--brutal-shadow)",
   "--shadow-lg": "6px 6px 0 var(--brutal-shadow)",
-  "--paper-line": "rgba(28,28,28,.03)",
-  "--paper-dot": "rgba(28,28,28,.04)",
   "--code-bg": "#F0F0EC",
   "--code-border": "#CFCFC9",
   "--hl-keyword": "#111111",
@@ -287,136 +311,285 @@ const FLUENT_CSS = `
   background-color: var(--bg-app);
   background-image: radial-gradient(1100px 560px at 8% -10%, var(--accent-soft), transparent 62%), radial-gradient(900px 500px at 108% 112%, var(--accent-soft), transparent 58%);
 }
-.brand-word { font-family: "Segoe UI Variable Display", "Segoe UI", var(--font-ui); font-weight: 600; letter-spacing: -.02em; }
-.topbar { background: color-mix(in srgb, var(--bg-panel) 86%, transparent); backdrop-filter: blur(18px); }
-.icon-btn, .btn { border: 1px solid var(--border); box-shadow: none; }
-.icon-btn:hover, .btn:hover { background: var(--bg-hover); }
-.btn { background: var(--bg-elevated); }
-.btn-primary { background: var(--accent); color: var(--text-on-accent); border-color: transparent; }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-danger { background: var(--danger); color: #fff; border-color: transparent; }
-.btn-ghost { background: transparent; border-color: transparent; }
-.btn-ghost:hover { background: var(--bg-hover); }
-.view-switch { background: var(--bg-input); border: 1px solid var(--border); padding: 2px; }
-.view-btn { border: 1px solid transparent; background: transparent; }
-.view-btn:hover { background: var(--bg-hover); }
-.view-btn.active { background: var(--bg-elevated); border-color: var(--border); box-shadow: var(--shadow-sm); }
-.headerbar .icon-btn {
-  border: none;
-  box-shadow: none;
+.titlebar {
   background: transparent;
 }
-.headerbar .icon-btn:hover {
+.btn {
+  border: 1px solid var(--border);
+  box-shadow: none;
+  background: var(--bg-elevated);
+}
+.btn:hover {
   background: var(--bg-hover);
 }
-.sidebar { border-right: none; }
-.sidebar-tabs { border-bottom: 1px solid var(--border); }
-.sidebar-tab { border: 1px solid transparent; border-radius: var(--radius-sm); }
-.sidebar-tab:hover { background: var(--bg-hover); }
-.sidebar-tab.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.list-item { border: 1px solid transparent; border-radius: var(--radius-sm); }
-.list-item:hover { background: var(--bg-hover); }
-.list-item.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
-.doc-header { border-bottom: none; }
-.doc-title:focus { outline: none; box-shadow: inset 0 -2px 0 var(--accent); }
-.statusbar { border-top: none; background: transparent; }
-.dropdown-menu, .modal-panel, .confirm-panel, .toast { background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg); border-radius: var(--radius-lg); }
-.menu-item { border-radius: var(--radius-sm); }
-.menu-item:hover { background: var(--bg-hover); }
-.badge { border: 1px solid var(--border); }
-.theme-card, .font-item, .icon-pack-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); }
-.theme-card:hover, .icon-pack-card:hover { border-color: var(--border-strong); background: var(--bg-hover); }
-.theme-card.active, .icon-pack-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--accent-soft); }
-.theme-swatch { border-radius: 50%; border: 1px solid var(--border); }
-.kbd, kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg-input); font-family: var(--font-mono); }
-.empty-doc-mark { border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); background: linear-gradient(145deg, var(--bg-elevated), var(--bg-hover)); }
-.markdown-body h1, .markdown-body h2, .markdown-body h3 { font-family: "Segoe UI Variable Display", "Segoe UI", var(--font-ui); letter-spacing: -.015em; }
-.markdown-body h1 { border-bottom: 1px solid var(--border); padding-bottom: .3em; }
-.markdown-body blockquote { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.markdown-body pre, .markdown-body .mermaid-block { border: 1px solid var(--code-border); border-radius: var(--radius); }
-.markdown-body table { border-collapse: collapse; }
-.markdown-body th, .markdown-body td { border-color: var(--border); }
-.markdown-body th { background: var(--bg-hover); }
-.markdown-body hr { border: none; border-top: 1px solid var(--border); }
-.markdown-body .wikilink { text-decoration: none; color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
-.markdown-body .wikilink.unresolved { opacity: .8; border-bottom-style: dashed; }
-.markdown-body img { border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); }
-.markdown-body .image-missing { border: 1px dashed var(--border-strong); border-radius: var(--radius); }
-.source-editor { background-color: var(--bg-editor); }
+.btn-primary {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border-color: transparent;
+}
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+  border-color: transparent;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn-ghost:hover {
+  background: var(--bg-hover);
+}
+.sidebar {
+  border-right: none;
+}
+.main-pane {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-editor);
+  box-shadow: var(--shadow-sm);
+}
+.top-tab {
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.top-tab.active {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+}
+.list-item {
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.list-item:hover {
+  background: var(--bg-hover);
+}
+.list-item.active,
+.settings-nav-btn.active {
+  background: var(--bg-hover);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  position: relative;
+}
+.list-item.active::before,
+.settings-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.doc-header {
+  border-bottom: none;
+}
+.doc-title:focus {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.statusbar {
+  border-top: none;
+  background: transparent;
+}
+.modal-backdrop {
+  backdrop-filter: blur(4px);
+}
+.dropdown-menu,
+.hamburger-dropdown,
+.modal-panel,
+.confirm-panel,
+.toast,
+.slash-menu,
+.palette-panel {
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-lg);
+}
+.palette-input {
+  border-bottom: 1px solid var(--border);
+}
+.slash-item:hover,
+.slash-item.active,
+.palette-item:hover,
+.palette-item.active {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+.menu-item {
+  border-radius: var(--radius-sm);
+}
+.menu-item:hover {
+  background: var(--bg-hover);
+}
+.badge {
+  border: 1px solid var(--border);
+}
+.theme-card,
+.font-item,
+.icon-pack-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.theme-card:hover,
+.icon-pack-card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+.theme-card.active,
+.icon-pack-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--accent-soft);
+}
+.fm-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.fm-chip {
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+.md-block.editing {
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.md-block.block-selected {
+  background: var(--accent-soft) !important;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+.marquee-box {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+table.obsidian-table {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius);
+}
+.obsidian-table th[data-c] {
+  border-bottom: 1px solid var(--border-strong) !important;
+}
+.kbd, kbd {
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  font-family: var(--font-mono);
+}
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", var(--font-ui);
+  letter-spacing: -.015em;
+}
+.markdown-body h1 {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: .3em;
+}
+.markdown-body blockquote {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.markdown-body pre, .markdown-body .mermaid-block {
+  border: 1px solid var(--code-border);
+  border-radius: var(--radius);
+}
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.markdown-body .wikilink {
+  text-decoration: none;
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.markdown-body .wikilink.unresolved {
+  opacity: .8;
+  border-bottom-style: dashed;
+}
+.markdown-body img {
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
 `;
 
 const FLUENT_DARK_TOKENS: Record<string, string> = {
   ...FLUENT_SHARED,
-  "--bg-app": "#1b1b1f",
-  "--bg-panel": "#242429",
-  "--bg-elevated": "#2d2d33",
-  "--bg-editor": "#202024",
-  "--bg-hover": "#35353c",
-  "--bg-active": "#3f3f48",
-  "--bg-input": "#1a1a1e",
-  "--text-primary": "#f3f3f5",
-  "--text-secondary": "#c9c9d1",
-  "--text-muted": "#9494a0",
-  "--text-on-accent": "#ffffff",
-  "--border": "#3a3a42",
-  "--border-strong": "#5a5a66",
-  "--accent": "#60a5fa",
-  "--accent-hover": "#7db7fb",
-  "--accent-soft": "rgba(96,165,250,.16)",
+  "--bg-app": "#202020",
+  "--bg-panel": "#202020",
+  "--bg-elevated": "#2c2c2c",
+  "--bg-editor": "#272727",
+  "--bg-hover": "#353535",
+  "--bg-active": "#3d3d3d",
+  "--bg-input": "#1d1d1d",
+  "--text-primary": "#f3f3f3",
+  "--text-secondary": "#cfcfcf",
+  "--text-muted": "#9a9a9a",
+  "--text-on-accent": "#09131c",
+  "--border": "#3c3c3c",
+  "--border-strong": "#5a5a5a",
+  "--accent": "#60cdff",
+  "--accent-hover": "#7dd3fc",
+  "--accent-soft": "rgba(96,205,255,.14)",
   "--danger": "#f87171",
   "--warning": "#fbbf24",
   "--success": "#4ade80",
-  "--shadow-sm": "0 1px 2px rgba(0,0,0,.3)",
-  "--shadow": "0 4px 14px rgba(0,0,0,.35)",
-  "--shadow-lg": "0 18px 48px rgba(0,0,0,.5)",
-  "--paper-line": "transparent",
-  "--paper-dot": "transparent",
-  "--font-hand": '"Segoe UI Variable Display", "Segoe UI", "Inter", sans-serif',
-  "--code-bg": "#17171a",
-  "--code-border": "#33333b",
-  "--hl-keyword": "#c586c0",
-  "--hl-string": "#ce9178",
-  "--hl-number": "#b5cea8",
-  "--hl-comment": "#6a9955",
-  "--hl-function": "#dcdcaa",
-  "--hl-title": "#569cd6",
+  "--shadow-sm": "0 1px 3px rgba(0,0,0,.32)",
+  "--shadow": "0 4px 14px rgba(0,0,0,.36)",
+  "--shadow-lg": "0 16px 42px rgba(0,0,0,.52)",
+  "--code-bg": "#1b1b1b",
+  "--code-border": "#383838",
+  "--hl-keyword": "#93c5fd",
+  "--hl-string": "#86efac",
+  "--hl-number": "#fdba74",
+  "--hl-comment": "#8a8f98",
+  "--hl-function": "#67e8f9",
+  "--hl-title": "#fde047",
 };
 
 const FLUENT_LIGHT_TOKENS: Record<string, string> = {
   ...FLUENT_SHARED,
   "--bg-app": "#f3f3f3",
-  "--bg-panel": "#f9f9fb",
+  "--bg-panel": "#f3f3f3",
   "--bg-elevated": "#ffffff",
   "--bg-editor": "#ffffff",
-  "--bg-hover": "#ececf1",
-  "--bg-active": "#e2e2ea",
-  "--bg-input": "#ffffff",
-  "--text-primary": "#1b1b1f",
-  "--text-secondary": "#45454f",
-  "--text-muted": "#70707c",
+  "--bg-hover": "#ebebeb",
+  "--bg-active": "#e2e6ec",
+  "--bg-input": "#f7f7f7",
+  "--text-primary": "#1a1a1a",
+  "--text-secondary": "#4f4f4f",
+  "--text-muted": "#737373",
   "--text-on-accent": "#ffffff",
-  "--border": "#dedee6",
-  "--border-strong": "#a6a6b4",
-  "--accent": "#0f6cbd",
-  "--accent-hover": "#115ea3",
-  "--accent-soft": "rgba(15,108,189,.12)",
+  "--border": "#e0e0e0",
+  "--border-strong": "#c2c2c2",
+  "--accent": "#0067c0",
+  "--accent-hover": "#005a9e",
+  "--accent-soft": "rgba(0,103,192,.1)",
   "--danger": "#c42b1c",
   "--warning": "#9d5d00",
   "--success": "#0f7b0f",
-  "--shadow-sm": "0 1px 2px rgba(0,0,0,.08)",
-  "--shadow": "0 4px 14px rgba(0,0,0,.1)",
-  "--shadow-lg": "0 18px 48px rgba(0,0,0,.18)",
-  "--paper-line": "transparent",
-  "--paper-dot": "transparent",
-  "--font-hand": '"Segoe UI Variable Display", "Segoe UI", "Inter", sans-serif',
-  "--code-bg": "#f6f8fa",
-  "--code-border": "#d8dee4",
-  "--hl-keyword": "#cf222e",
-  "--hl-string": "#0a3069",
-  "--hl-number": "#0550ae",
+  "--shadow-sm": "0 1px 2px rgba(0,0,0,.06)",
+  "--shadow": "0 4px 14px rgba(0,0,0,.08)",
+  "--shadow-lg": "0 16px 40px rgba(0,0,0,.14)",
+  "--code-bg": "#f6f6f6",
+  "--code-border": "#e0e0e0",
+  "--hl-keyword": "#0050a3",
+  "--hl-string": "#0b6b2f",
+  "--hl-number": "#9a3412",
   "--hl-comment": "#6e7781",
-  "--hl-function": "#8250df",
-  "--hl-title": "#953800",
+  "--hl-function": "#0e7490",
+  "--hl-title": "#713f12",
 };
 
 const BUILTIN_THEMES: BuiltinTheme[] = [
@@ -427,96 +600,118 @@ const BUILTIN_THEMES: BuiltinTheme[] = [
     modes: ["dark", "light"],
     defaultMode: "dark",
     defaultIconPack: "sketch",
-    swatch: ["#161616", "#262626", "#9E9E9E", "#F3F3F1"],
+    swatch: ["#141414", "#242424", "#7A7A7A", "#F3F3F1"],
     tokens: { dark: GRAPHITE_DARK_TOKENS, light: GRAPHITE_LIGHT_TOKENS },
     customCss: GRAPHITE_CSS,
   },
   {
     id: "fluent",
     name: "Fluent",
-    description: "Visual limpo inspirado no Windows 11, com superfícies suaves e acento azul.",
+    description: "Visual limpo inspirado no Windows 11, com superfícies Mica suaves e acento azul.",
     modes: ["dark", "light"],
     defaultMode: "dark",
     defaultIconPack: "fluent",
-    swatch: ["#60a5fa", "#2d2d33", "#f3f3f5", "#0f6cbd"],
+    swatch: ["#60cdff", "#ffffff", "#202020", "#0067c0"],
     tokens: { dark: FLUENT_DARK_TOKENS, light: FLUENT_LIGHT_TOKENS },
     customCss: FLUENT_CSS,
   },
 ];
 
-function buildThemeCss(
-  id: string,
-  modes: string[],
-  tokens: Record<string, Record<string, string>>,
-  customCss: string,
-): string {
-  let out = "";
-  for (const mode of modes) {
-    const bag = tokens[mode];
-    if (!bag) continue;
-    const keys = Object.keys(bag).sort();
-    out += `[data-theme="${id}"][data-mode="${mode}"]{`;
-    for (const key of keys) out += `${key}:${bag[key]};`;
-    out += "}\n";
+function tokensToCss(tokens: Record<string, string>): string {
+  return Object.entries(tokens)
+    .map(([key, value]) => `  ${key}: ${value};`)
+    .join("\n");
+}
+
+function buildThemeCss(theme: BuiltinTheme): string {
+  const parts: string[] = [];
+  for (const mode of theme.modes) {
+    parts.push(`[data-theme="${theme.id}"][data-mode="${mode}"] {\n${tokensToCss(theme.tokens[mode])}\n}`);
   }
-  if (customCss.trim()) {
-    out += `@scope ([data-theme="${id}"]) {\n${customCss}\n}\n`;
-  }
-  return out;
+  const scoped = theme.customCss
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (line.startsWith("@") || line.startsWith("}") || line.startsWith("/*")) return line;
+      const brace = line.indexOf("{");
+      if (brace < 0) return line;
+      const selectors = line
+        .slice(0, brace)
+        .split(",")
+        .map((sel) => sel.trim())
+        .filter(Boolean)
+        .map((sel) => (sel.startsWith(":root") ? sel : `[data-theme="${theme.id}"] ${sel}`))
+        .join(", ");
+      return `${selectors} ${line.slice(brace)}`;
+    })
+    .join("\n");
+  parts.push(scoped);
+  return parts.join("\n\n");
 }
 
-export function builtinThemes(): ThemeInfo[] {
-  return BUILTIN_THEMES.map((t) => ({
-    id: t.id,
-    name: t.name,
-    version: "1.0.0",
-    description: t.description,
-    builtin: true,
-    modes: [...t.modes],
-    defaultMode: t.defaultMode,
-    defaultIconPack: t.defaultIconPack,
-    css: buildThemeCss(t.id, t.modes, t.tokens, t.customCss),
-    swatch: [...t.swatch],
-  }));
+export const builtinThemes: ThemeInfo[] = BUILTIN_THEMES.map((theme) => ({
+  id: theme.id,
+  name: theme.name,
+  version: "1.0.0",
+  description: theme.description,
+  builtin: true,
+  modes: theme.modes,
+  defaultMode: theme.defaultMode,
+  defaultIconPack: theme.defaultIconPack,
+  swatch: theme.swatch,
+  css: buildThemeCss(theme),
+}));
+
+const UI_FONT_STACKS: Record<string, string> = {
+  "": "",
+  inter: '"Inter", "Segoe UI", system-ui, sans-serif',
+  kalam: '"Kalam", "Segoe Print", "Comic Sans MS", cursive',
+  "segoe-ui": '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
+  system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+};
+
+const MONO_FONT_STACKS: Record<string, string> = {
+  "": '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
+  "jetbrains-mono": '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
+  "cascadia-code": '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+  consolas: 'Consolas, "Courier New", monospace',
+};
+
+export function builtinUiFontStack(id: string): string | null {
+  return Object.prototype.hasOwnProperty.call(UI_FONT_STACKS, id) ? UI_FONT_STACKS[id] : null;
 }
 
-export interface BuiltinFont {
-  id: string;
-  name: string;
-  hint: string;
-  kind: "ui" | "mono" | "both";
+export function builtinMonoFontStack(id: string): string | null {
+  return Object.prototype.hasOwnProperty.call(MONO_FONT_STACKS, id) ? MONO_FONT_STACKS[id] : null;
 }
 
-export const BUILTIN_FONTS: BuiltinFont[] = [
-  { id: "kalam", name: "Kalam", hint: "Manuscrita (UI)", kind: "ui" },
-  { id: "inter", name: "Inter", hint: "Sem serifa (UI)", kind: "ui" },
-  { id: "jetbrains-mono", name: "JetBrains Mono", hint: "Monoespaçada com ligaduras", kind: "mono" },
-];
-
-export function builtinUiFontStack(choice: string): string | null {
-  switch (choice) {
-    case "kalam":
-      return '"Kalam", "Segoe Print", "Comic Sans MS", cursive';
-    case "inter":
-      return '"Inter", "Segoe UI", sans-serif';
-    default:
-      return null;
-  }
-}
-
-export function builtinMonoFontStack(choice: string): string | null {
-  if (choice === "jetbrains-mono") {
-    return '"JetBrains Mono", "Cascadia Code", Consolas, monospace';
-  }
-  return null;
-}
-
-export function customFontStack(fontId: string, fallback: string): string {
-  return `"Graphite Custom ${fontId}", ${fallback}`;
-}
-
-export const DEFAULT_FALLBACK_UI = '"Inter", "Segoe UI", sans-serif';
+export const DEFAULT_FALLBACK_UI = '"Inter", "Segoe UI", system-ui, sans-serif';
 export const DEFAULT_FALLBACK_MONO = '"JetBrains Mono", "Cascadia Code", Consolas, monospace';
 
-/** Sample characters used to preview fonts and ligatures in Settings. */
-export const LIGATURE_SAMPLE = "const fn = (a, b) => a != b ? a?.value : a === b;\n/* -> ==> <= >= != === !== */";
+export const LIGATURE_SAMPLE = "->  =>  !=  ===  <=  >=  ::  /* */";
+
+export interface BuiltinFontOption {
+  id: string;
+  name: string;
+  kind: "ui" | "mono" | "both";
+  hint: string;
+  description: string;
+  stack: string;
+}
+
+export const BUILTIN_FONTS: BuiltinFontOption[] = [
+  { id: "", name: "Padrão do tema", kind: "ui", hint: "tema", description: "Usa a fonte definida pelo tema ativo.", stack: "" },
+  { id: "inter", name: "Inter", kind: "ui", hint: "sans", description: "Sem serifa limpa e legível.", stack: UI_FONT_STACKS.inter },
+  { id: "segoe-ui", name: "Segoe UI", kind: "ui", hint: "nativa", description: "Fonte nativa do Windows 11.", stack: UI_FONT_STACKS["segoe-ui"] },
+  { id: "kalam", name: "Kalam", kind: "ui", hint: "manuscrita", description: "Manuscrita casual.", stack: UI_FONT_STACKS.kalam },
+  { id: "system", name: "Sistema", kind: "ui", hint: "OS", description: "Fonte padrão do sistema operacional.", stack: UI_FONT_STACKS.system },
+  { id: "jetbrains-mono", name: "JetBrains Mono", kind: "mono", hint: "ligaduras", description: "Monoespaçada com suporte a ligaduras.", stack: MONO_FONT_STACKS["jetbrains-mono"] },
+  { id: "cascadia-code", name: "Cascadia Code", kind: "mono", hint: "ligaduras", description: "Monoespaçada da Microsoft com ligaduras.", stack: MONO_FONT_STACKS["cascadia-code"] },
+  { id: "consolas", name: "Consolas", kind: "mono", hint: "clássica", description: "Monoespaçada clássica do Windows.", stack: MONO_FONT_STACKS.consolas },
+];
+
+export function customFontStack(familyName: string, fallback: string): string {
+  const safe = familyName.replace(/"/g, "");
+  return `"${safe}", ${fallback}`;
+}

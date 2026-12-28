@@ -15,9 +15,9 @@
             type="button"
             class="brand-toggle-btn"
             id="btn-sidebar"
-            aria-label="Mostrar ou ocultar painel de arquivos"
+            aria-label="Mostrar ou ocultar sumário"
             aria-pressed="true"
-            title="Arquivos (Ctrl+\)"
+            title="Sumário (Ctrl+\)"
           >
             <span class="graphite-logo" data-icon="logo" aria-hidden="true"></span>
             <span class="sidebar-hover-icon" data-icon="sidebar" aria-hidden="true"></span>
@@ -30,15 +30,6 @@
         </div>
 
         <div class="titlebar-right">
-          <button
-            type="button"
-            class="icon-btn titlebar-icon-btn"
-            id="btn-outline-sidebar"
-            data-icon="outline"
-            aria-label="Mostrar ou ocultar sumário"
-            aria-pressed="false"
-            title="Sumário (Ctrl+Shift+O)"
-          ></button>
           <div class="menu-anchor">
             <button
               type="button"
@@ -74,10 +65,10 @@
       </header>
 
       <div class="app-body">
-        <!-- ==================== SIDEBAR ESQUERDA (ARQUIVOS) ==================== -->
-        <aside class="sidebar sidebar-left" id="sidebar" aria-label="Arquivos">
-          <div class="sidebar-inner sidebar-body">
-            <div class="panel" id="panel-files" role="region" aria-label="Arquivos e recentes"></div>
+        <!-- ==================== SIDEBAR ESQUERDA (SUMÁRIO) ==================== -->
+        <aside class="sidebar sidebar-left" id="sidebar" aria-label="Sumário">
+          <div class="sidebar-inner sidebar-outline-body">
+            <div class="panel" id="panel-outline" role="region" aria-label="Estrutura do documento"></div>
           </div>
         </aside>
 
@@ -115,13 +106,6 @@
             </div>
           </main>
         </div>
-
-        <!-- ==================== SIDEBAR DIREITA (SUMÁRIO) ==================== -->
-        <aside class="sidebar sidebar-right collapsed" id="sidebar-right" aria-label="Sumário">
-          <div class="sidebar-inner sidebar-outline-body">
-            <div class="panel" id="panel-outline" role="region" aria-label="Estrutura do documento"></div>
-          </div>
-        </aside>
       </div>
 
       <!-- ==================== STATUS BAR / FOOTER ==================== -->
