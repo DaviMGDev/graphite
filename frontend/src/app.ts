@@ -1229,6 +1229,12 @@ async function renderPreview(force = false): Promise<void> {
       mode: state.lastAppliedMode,
       generation,
       isCurrent: () => generation === previewGeneration && article.isConnected,
+      onRenderBlock: (el) => {
+        el.querySelectorAll<HTMLImageElement>("img").forEach((img) => {
+          loadPreviewImage(img, tab.path, generation);
+        });
+        applyWikilinkStates(el);
+      },
       onChange: (nextSource) => {
         const current = activeTab();
         if (!current || current.id !== tab.id) return;
@@ -1301,73 +1307,45 @@ function decoratePreview(article: HTMLElement, tab: Tab, generation: number): vo
 
 function loadPreviewImage(img: HTMLImageElement, basePath: string, generation: number): void {
   const rawSrc = (img.getAttribute("src") ?? "").trim();
-  const alt = (img.getAttribute("alt") ?? "").trim();
+  if (!rawSrc) return;
 
-  const figure = document.createElement("figure");
-  figure.className = "image-block";
-  const placeholder = document.createElement("div");
-  placeholder.className = "image-placeholder";
-  const spinner = document.createElement("span");
-  spinner.className = "image-spinner";
-  spinner.setAttribute("aria-hidden", "true");
-  const label = document.createElement("span");
-  label.textContent = "Carregando imagem…";
-  placeholder.append(spinner, label);
-
-  img.replaceWith(figure);
-  figure.appendChild(img);
-  figure.appendChild(placeholder);
-  if (alt) {
-    const caption = document.createElement("figcaption");
-    caption.textContent = alt;
-    figure.appendChild(caption);
-  }
-
-  const fail = (message: string): void => {
-    if (generation !== previewGeneration || !figure.isConnected) return;
-    img.remove();
-    placeholder.className = "image-missing";
-    placeholder.textContent = "";
-    const icon = document.createElement("span");
-    icon.className = "image-missing-icon";
-    icon.innerHTML = iconSvg("warning");
-    const text = document.createElement("span");
-    text.textContent = message;
-    placeholder.append(icon, text);
-  };
-
-  if (!rawSrc) {
-    fail("Imagem sem caminho.");
-    return;
-  }
   const low = rawSrc.toLowerCase();
   if (low.startsWith("data:image/")) {
-    placeholder.remove();
     img.classList.add("image-loaded");
     return;
   }
   if (low.startsWith("data:")) {
-    fail("Formato de imagem não suportado.");
+    img.classList.add("image-error");
+    img.title = "Formato de imagem não suportado.";
     return;
   }
   if (/^(https?:)?\/\//i.test(rawSrc)) {
-    fail("Imagem remota bloqueada — o Graphite funciona offline e carrega apenas imagens locais relativas à pasta do documento.");
+    const url = rawSrc.startsWith("//") ? `https:${rawSrc}` : rawSrc;
+    img.referrerPolicy = "no-referrer";
+    img.loading = "lazy";
+    img.addEventListener("load", () => img.classList.add("image-loaded"), { once: true });
+    img.addEventListener("error", () => {
+      img.classList.add("image-error");
+      img.title = `Não foi possível carregar imagem remota: ${url}`;
+    }, { once: true });
+    img.src = url;
     return;
   }
   if (!basePath) {
-    fail("Salve o documento para carregar imagens locais.");
+    img.title = "Salve o documento para carregar imagens locais.";
     return;
   }
 
   void AppService.ReadImageDataURL(basePath, rawSrc)
     .then((dataUrl) => {
-      if (generation !== previewGeneration || !figure.isConnected) return;
+      if (generation !== previewGeneration || !img.isConnected) return;
       img.src = dataUrl;
       img.classList.add("image-loaded");
-      placeholder.remove();
     })
     .catch((error) => {
-      fail(`Não foi possível carregar “${rawSrc}”: ${errorMessage(error)}`);
+      if (generation !== previewGeneration || !img.isConnected) return;
+      img.classList.add("image-error");
+      img.title = `Não foi possível carregar “${rawSrc}”: ${errorMessage(error)}`;
     });
 }
 

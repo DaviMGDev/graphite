@@ -125,6 +125,8 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
   let inFence = false;
   let fenceMarker = "";
   let inMath = false;
+  let htmlTag: string | null = null;
+  let htmlDepth = 0;
 
   const flush = (): void => {
     if (current.length > 0) {
@@ -137,6 +139,40 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
+
+    if (htmlTag) {
+      current.push(line);
+      const openRe = new RegExp(`<${htmlTag}(?:\\s|>|$)`, "gi");
+      const closeRe = new RegExp(`</${htmlTag}\\s*>`, "gi");
+      const opens = (line.match(openRe) ?? []).length;
+      const closes = (line.match(closeRe) ?? []).length;
+      htmlDepth += opens - closes;
+      if (htmlDepth <= 0) {
+        htmlTag = null;
+        htmlDepth = 0;
+        flush();
+      }
+      continue;
+    }
+
+    if (!inFence && !inMath) {
+      const htmlOpen = /^<(div|table|details|section|figure|center)(?:\s|>|$)/i.exec(trimmed);
+      if (htmlOpen) {
+        const tag = htmlOpen[1].toLowerCase();
+        const openRe = new RegExp(`<${tag}(?:\\s|>|$)`, "gi");
+        const closeRe = new RegExp(`</${tag}\\s*>`, "gi");
+        const depth = (line.match(openRe) ?? []).length - (line.match(closeRe) ?? []).length;
+        flush();
+        current.push(line);
+        if (depth > 0) {
+          htmlTag = tag;
+          htmlDepth = depth;
+        } else {
+          flush();
+        }
+        continue;
+      }
+    }
 
     if (!inMath && /^(```|~~~)/.test(trimmed)) {
       if (!inFence) {
@@ -517,6 +553,7 @@ export interface BlockEditorOptions {
   generation: number;
   isCurrent: () => boolean;
   onChange: (nextSource: string) => void;
+  onRenderBlock?: (el: HTMLElement) => void;
 }
 
 function autoResize(el: HTMLTextAreaElement): void {
@@ -527,7 +564,7 @@ function autoResize(el: HTMLTextAreaElement): void {
 let blockEditorAbort: AbortController | null = null;
 
 export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void> {
-  const { container, source, mode, generation, isCurrent, onChange } = opts;
+  const { container, source, mode, generation, isCurrent, onChange, onRenderBlock } = opts;
 
   if (blockEditorAbort) blockEditorAbort.abort();
   blockEditorAbort = new AbortController();
@@ -978,6 +1015,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         body.innerHTML = `<p class="block-placeholder">Clique para escrever ou digite <code>/</code> para comandos…</p>`;
       } else {
         body.innerHTML = renderMarkdown(block.raw).html;
+        onRenderBlock?.(body);
       }
 
       // Real interactive checkbox toggle in-place (never enters edit mode)

@@ -27,7 +27,7 @@
 - **Editor em blocos & Tabelas estilo planilha**
   Edição direta por bloco, menu `/` (*slash commands*), seleção múltipla por retângulo com *auto-scroll*, arrastar-e-soltar, checkboxes clicáveis, cartões de **Frontmatter YAML** e tabelas interativas estilo Google Sheets (seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas).
 - **Markdown rico & offline**
-  GitHub Flavored Markdown completo, matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, realce de código com botão **Copiar** e ligaduras tipográficas, **wikilinks** (`[[nota]]`), imagens locais relativas e política de segurança restritiva (CSP) sem envio de dados para a rede.
+  GitHub Flavored Markdown completo, suporte a **HTML embutido sanitizado**, matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, realce de código com botão **Copiar** e ligaduras tipográficas, **wikilinks** (`[[nota]]`), imagens locais e remotas (`https://`) com `no-referrer` e política de segurança restritiva (CSP) sem scripts externos.
 - **Produtividade**
   **Paleta de Comandos** (`Ctrl+P` / `Ctrl+K`) com busca fuzzy sem acentos e *preview ao vivo*, **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) com suporte a regex, palavra inteira e Undo atômico, histórico **Desfazer/Refazer** por aba, **Auto-save** opcional e até **40 abas acopladas** com restauração de sessão.
 - **Personalização total**

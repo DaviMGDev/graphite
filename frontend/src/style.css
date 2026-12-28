@@ -5730,3 +5730,22 @@ table.obsidian-table {
     transition: none !important;
   }
 }
+
+/* Clean embedded HTML & inline badge images */
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+.markdown-body div[align="center"] img,
+.markdown-body p > img[src*="shields.io"] {
+  display: inline-block;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 2px;
+}
+
+.markdown-body div[align="center"] {
+  text-align: center;
+}
