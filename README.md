@@ -25,11 +25,11 @@
 ## Recursos principais
 
 - **Editor em blocos & Tabelas estilo planilha**
-  Edição direta por bloco, menu `/` (*slash commands*), seleção múltipla por retângulo com *auto-scroll*, arrastar-e-soltar, checkboxes clicáveis, cartões de **Frontmatter YAML** e tabelas interativas estilo Google Sheets (seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas).
+  Edição direta por bloco, menu `/` (*slash commands*), seleção múltipla por retângulo com *auto-scroll*, arrastar-e-soltar, checkboxes clicáveis, cartões de **Frontmatter YAML** e tabelas interativas estilo Google Sheets (seleção de células por arraste, copiar/colar TSV, menu de contexto e botões `+` nas bordas). No **Modo Leitura (`Ctrl+3`)**, a edição e a seleção de blocos são desativadas mantendo o **Sumário (`Ctrl+\`)** acessível.
 - **Markdown rico & offline**
-  GitHub Flavored Markdown completo, suporte a **HTML embutido sanitizado**, matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, realce de código com botão **Copiar** e ligaduras tipográficas, **wikilinks** (`[[nota]]`), imagens locais e remotas (`https://`) com `no-referrer` e política de segurança restritiva (CSP) sem scripts externos.
+  GitHub Flavored Markdown completo, suporte a **HTML embutido sanitizado e interativo** (`<details>/<summary>`, controles nativos e imagens locais ou remotas `https://` dentro de blocos HTML com `no-referrer` e CSP restritiva sem scripts externos), matemática inline e em bloco com **KaTeX** (`$...$` / `$$...$$`), diagramas **Mermaid**, *syntax highlighting* de alto contraste (incluindo `powershell`, `dockerfile` e aliases como `ps1`, `tsx`, `jsx`, `sh`, `yml`, `py`, `rs`) com botão **Copiar** nos modos Preview e Leitura, ligaduras tipográficas e **wikilinks** (`[[nota]]`).
 - **Produtividade**
-  **Paleta de Comandos** (`Ctrl+P` / `Ctrl+K`) com busca fuzzy sem acentos e *preview ao vivo*, **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) com suporte a regex, palavra inteira e Undo atômico, histórico **Desfazer/Refazer** por aba, **Auto-save** opcional e até **40 abas acopladas** com restauração de sessão.
+  **Paleta de Comandos** (`Ctrl+P` / `Ctrl+K`) com busca fuzzy sem acentos e *preview ao vivo*, **Localizar e Substituir** (`Ctrl+F` / `Ctrl+H`) com suporte a regex, palavra inteira e Undo atômico, histórico **Desfazer/Refazer** por aba, **Auto-save** opcional, menu hambúrguer persistente (alterna modo, sumário, tema e auto-save sem fechar a cada clique; fecha no segundo clique ou ao clicar fora), animações sutis (respeitando `prefers-reduced-motion`) e até **40 abas acopladas** com restauração de sessão.
 - **Personalização total**
   Dois temas embutidos (**Graphite** monocromático neobrutalista e **Fluent** inspirado no Windows 11 Mica), modos **Claro / Escuro / Sistema**, **cor primária (destaque)** customizável com contraste WCAG automático, além de importação de **temas (`.zip`)**, **pacotes de ícones (`.zip`)** e **fontes (`.ttf`, `.otf`, `.woff2`)**.
 - **CLI integrada no terminal**
@@ -164,7 +164,7 @@ Importe arquivos `.ttf`, `.otf` ou `.woff2` (até 15 MB) em **Configurações �
 
 ## Desenvolvimento
 
-Pré-requisitos: **Go 1.24+**, **Node.js 20+** e **Wails v3 (`wails3`)**.
+Pré-requisitos: **Go 1.24+**, **Node.js 20+**, **Wails v3 (`wails3`)** e, opcionalmente, **NSIS (`makensis`)** para gerar o instalador Windows.
 
 ```powershell
 # dependências do frontend
@@ -180,6 +180,9 @@ go test ./...
 
 # build de produção (bin/graphite.exe)
 wails3 build
+
+# instalador Windows por usuário (requer NSIS)
+wails3 task windows:package INSTALL_SCOPE=user
 ```
 
 **Arquitetura resumida:** backend em Go (`main.go`, `store.go`, `service.go`, `cli_windows.go`) expondo persistência local e diálogos nativos via Wails v3 + WebView2, e frontend modular em TypeScript + Vite (`app.ts`, `blocks.ts`, `find.ts`, `palette.ts`, `menu.ts`, `settings.ts`, `themes.ts`, `markdown.ts`).
