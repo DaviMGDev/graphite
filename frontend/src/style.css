@@ -4607,7 +4607,7 @@ table.obsidian-table {
   margin-left: 16px;
 }
 
-/* YAML Frontmatter Properties Card */
+/* YAML Frontmatter Properties Card (interactive Obsidian-style) */
 .fm-card {
   margin: 0 0 14px 0;
   border: 2px solid var(--border-strong);
@@ -4620,7 +4620,7 @@ table.obsidian-table {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
+  padding: 6px 10px 6px 12px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
@@ -4631,29 +4631,117 @@ table.obsidian-table {
   background: var(--bg-panel);
 }
 
+.fm-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fm-count {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.fm-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fm-action-btn,
 .fm-toggle-btn {
-  border: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 2px 7px;
   cursor: pointer;
+}
+
+.fm-action-btn:hover,
+.fm-toggle-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+  color: var(--text-primary);
 }
 
 .fm-card.collapsed .fm-header {
   border-bottom: none;
 }
 
-.fm-card.collapsed .fm-body {
+.fm-card.collapsed .fm-body,
+.fm-card.collapsed .fm-footer {
   display: none;
 }
 
 .fm-body {
-  padding: 10px 12px;
+  padding: 8px 10px;
   display: grid;
   grid-template-columns: 110px 1fr;
-  gap: 8px 12px;
+  gap: 6px 12px;
   font-size: 13px;
+}
+
+.fm-body.fm-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.fm-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 140px) 1fr 22px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.fm-row:hover,
+.fm-row:focus-within {
+  background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+}
+
+.fm-key-input,
+.fm-val-input,
+.fm-chip-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 3px 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.fm-key-input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fm-val-input,
+.fm-chip-input {
+  font-family: var(--font-ui);
+}
+
+.fm-key-input:focus,
+.fm-val-input:focus,
+.fm-chip-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-editor);
+  color: var(--text-primary);
 }
 
 .fm-key {
@@ -4667,9 +4755,122 @@ table.obsidian-table {
 .fm-val {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 5px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.fm-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.fm-chip-input {
+  width: 90px;
+  flex: 1 1 70px;
+  padding: 2px 5px;
+  font-size: 12px;
+}
+
+.fm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  font-size: 12px;
+}
+
+.fm-chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  padding: 0 1px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.fm-chip-remove:hover {
+  opacity: 1;
+}
+
+.fm-bool-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.fm-bool-input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.fm-row-del {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  font-size: 14px;
+  line-height: 1;
+  transition: opacity 100ms ease, background-color 100ms ease;
+}
+
+.fm-row:hover .fm-row-del,
+.fm-row:focus-within .fm-row-del {
+  opacity: 0.75;
+}
+
+.fm-row-del:hover {
+  opacity: 1 !important;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.fm-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 6px;
+}
+
+.fm-muted {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.fm-footer {
+  padding: 4px 8px 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.fm-add-btn {
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.fm-add-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .fm-chip {

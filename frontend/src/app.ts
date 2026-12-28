@@ -1330,6 +1330,16 @@ async function renderPreview(force = false): Promise<void> {
 }
 
 function decoratePreview(article: HTMLElement, tab: Tab, generation: number): void {
+  article.querySelectorAll<HTMLElement>(".fm-card").forEach((card) => {
+    const toggle = card.querySelector<HTMLButtonElement>(".fm-toggle-btn");
+    if (!toggle) return;
+    toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const collapsed = card.classList.toggle("collapsed");
+      toggle.textContent = collapsed ? "Mostrar" : "Ocultar";
+    });
+  });
+
   article.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
     if (table.parentElement?.classList.contains("table-wrap")) return;
     const wrap = document.createElement("div");
@@ -2628,6 +2638,33 @@ function openPalette(): void {
   };
 
   const items: PaletteItem[] = [
+    {
+      id: "add-frontmatter",
+      label: "Adicionar propriedades (Frontmatter)",
+      group: "Editar",
+      keywords: "frontmatter yaml propriedades metadata tags",
+      action: () => {
+        const current = activeTab();
+        if (!current) return;
+        const alreadyHas = /^---[ \t]*\n[\s\S]*?(?:\n|^)(?:---|\.\.\.)[ \t]*(?:\n|$)/.test(
+          current.content.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"),
+        );
+        if (!alreadyHas) {
+          pushUndoSnapshot(current, current.content);
+          current.content = `---\ntitle: \ntags: []\n---\n\n${current.content}`;
+          syncDirty(current);
+          if (dom.sourceEditor.value !== current.content) dom.sourceEditor.value = current.content;
+          scheduleAutoSave(current);
+          scheduleSessionSave();
+        }
+        dismissedEmptyTabs.add(current.id);
+        pendingBlockFocus = { index: 0, cursor: 0 };
+        setViewMode("preview");
+        previewKey = "";
+        dom.viewPreview.scrollTop = 0;
+        void renderPreview(true);
+      },
+    },
     { id: "find", label: "Localizar…", group: "Editar", shortcut: "Ctrl+F", keywords: "buscar search find", action: () => openFindBar({ replace: false }) },
     { id: "replace", label: "Localizar e substituir…", group: "Editar", shortcut: "Ctrl+H", keywords: "replace trocar", action: () => openFindBar({ replace: true }) },
     { id: "switch-theme", label: "Trocar tema…", group: "Tema", keywords: "theme aparencia graphite fluent cores", children: buildThemePage },

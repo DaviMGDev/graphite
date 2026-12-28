@@ -292,14 +292,33 @@ interface ParsedDoc {
   outline: OutlineItem[];
 }
 
+export type FrontmatterKind = "text" | "list" | "boolean";
+
 export interface FrontmatterEntry {
   key: string;
+  kind: FrontmatterKind;
   values: string[];
 }
 
+function unquoteYamlScalar(v: string): string {
+  const s = v.trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1);
+  }
+  return s;
+}
+
+function quoteYamlScalar(v: string): string {
+  if (v === "") return "";
+  if (/[:#[\]{},&*?|<>=!%@`]|^\s|\s$/.test(v) || /^(true|false|null|~)$/i.test(v)) {
+    return `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  }
+  return v;
+}
+
 export function parseFrontmatter(source: string): { raw: string; entries: FrontmatterEntry[]; body: string } | null {
-  const normalized = source.replace(/\r\n/g, "\n");
-  const match = /^---\n([\s\S]*?)(\n)?---(?:\n|$)/.exec(normalized);
+  const normalized = source.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const match = /^---[ \t]*\n([\s\S]*?)(?:\n|^)(?:---|\.\.\.)[ \t]*(?:\n|$)/.exec(normalized);
   if (!match) return null;
   const raw = match[0].replace(/\n$/, "");
   const yaml = match[1] ?? "";
@@ -307,45 +326,90 @@ export function parseFrontmatter(source: string): { raw: string; entries: Frontm
   const entries: FrontmatterEntry[] = [];
   let current: FrontmatterEntry | null = null;
   for (const line of yaml.split("\n")) {
-    const kv = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(line);
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (current && /^\s*-\s+(.*)$/.test(line)) {
+      const item = unquoteYamlScalar(/^\s*-\s+(.*)$/.exec(line)![1]);
+      current.kind = "list";
+      if (item) current.values.push(item);
+      continue;
+    }
+    const kv = /^([^\s:#][^:#]*?):\s*(.*)$/.exec(line);
     if (kv) {
-      const key = kv[1];
+      const key = kv[1].trim();
       const val = kv[2].trim();
       if (val.startsWith("[") && val.endsWith("]")) {
         const inner = val.slice(1, -1).trim();
         current = {
           key,
-          values: inner ? inner.split(",").map((v) => v.trim().replace(/^["']|["']$/g, "")).filter(Boolean) : [],
+          kind: "list",
+          values: inner ? inner.split(",").map((v) => unquoteYamlScalar(v)).filter(Boolean) : [],
         };
       } else if (val === "") {
-        current = { key, values: [] };
+        current = { key, kind: "text", values: [] };
+      } else if (/^(true|false)$/i.test(val)) {
+        current = { key, kind: "boolean", values: [val.toLowerCase()] };
       } else {
-        current = { key, values: [val.replace(/^["']|["']$/g, "")] };
+        current = { key, kind: "text", values: [unquoteYamlScalar(val)] };
       }
       entries.push(current);
-    } else if (current && /^\s*-\s+(.*)$/.test(line)) {
-      const item = /^\s*-\s+(.*)$/.exec(line)![1].trim().replace(/^["']|["']$/g, "");
-      if (item) current.values.push(item);
     }
   }
   return { raw, entries, body };
 }
 
-export function renderFrontmatterCardHtml(entries: FrontmatterEntry[]): string {
+export function serializeFrontmatter(entries: FrontmatterEntry[]): string {
+  const lines: string[] = ["---"];
+  for (const entry of entries) {
+    const key = entry.key.trim();
+    if (!key) continue;
+    if (entry.kind === "list") {
+      const vals = entry.values.map((v) => v.trim()).filter(Boolean);
+      if (vals.length === 0) {
+        lines.push(`${key}: []`);
+      } else {
+        lines.push(`${key}:`);
+        for (const v of vals) lines.push(`  - ${quoteYamlScalar(v)}`);
+      }
+    } else if (entry.kind === "boolean") {
+      lines.push(`${key}: ${entry.values[0] === "true" ? "true" : "false"}`);
+    } else {
+      const v = entry.values[0] ?? "";
+      lines.push(v === "" ? `${key}: ` : `${key}: ${quoteYamlScalar(v)}`);
+    }
+  }
+  lines.push("---");
+  return lines.join("\n");
+}
+
+export function renderFrontmatterCardHtml(entries: FrontmatterEntry[], opts: { collapsible?: boolean } = {}): string {
+  const collapsible = opts.collapsible !== false;
   const rows =
     entries.length === 0
       ? `<div class="fm-empty">Sem propriedades</div>`
       : entries
           .map((e) => {
-            const valHtml =
-              e.values.length > 1
-                ? e.values.map((v) => `<span class="fm-chip">${escapeHtml(v)}</span>`).join("")
-                : `<span class="fm-text">${escapeHtml(e.values[0] ?? "")}</span>`;
+            let valHtml: string;
+            if (e.kind === "list") {
+              valHtml =
+                e.values.length > 0
+                  ? e.values.map((v) => `<span class="fm-chip">${escapeHtml(v)}</span>`).join("")
+                  : `<span class="fm-muted">[]</span>`;
+            } else if (e.kind === "boolean") {
+              const checked = e.values[0] === "true" ? " checked" : "";
+              valHtml = `<label class="fm-bool-wrap"><input type="checkbox" class="fm-bool-input" disabled${checked}><span>${e.values[0] === "true" ? "true" : "false"}</span></label>`;
+            } else {
+              valHtml = `<span class="fm-text">${escapeHtml(e.values[0] ?? "")}</span>`;
+            }
             return `<div class="fm-key">${escapeHtml(e.key)}</div><div class="fm-val">${valHtml}</div>`;
           })
           .join("");
+  const toggleBtn = collapsible ? `<button type="button" class="fm-toggle-btn fm-action-btn">Ocultar</button>` : "";
   return `<div class="fm-card" data-fm="true">
-    <div class="fm-header"><span>Propriedades</span></div>
+    <div class="fm-header">
+      <span class="fm-header-left"><span>Propriedades</span><span class="fm-count">${entries.length}</span></span>
+      <span class="fm-header-actions">${toggleBtn}</span>
+    </div>
     <div class="fm-body">${rows}</div>
   </div>`;
 }

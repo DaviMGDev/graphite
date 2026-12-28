@@ -1,4 +1,4 @@
-import { parseFrontmatter, renderFrontmatterCardHtml, renderMarkdown, renderMermaidIn } from "./markdown.js";
+import { parseFrontmatter, renderMarkdown, renderMermaidIn, serializeFrontmatter, type FrontmatterEntry } from "./markdown.js";
 import { closePopupMenuIf, openPopupMenu } from "./menu.js";
 
 export interface BlockItem {
@@ -89,9 +89,11 @@ function nextBlockId(): string {
   return `blk-${blockSeq}`;
 }
 
+let fmCollapsed = false;
+
 function classifyBlock(raw: string, isFirst = false): BlockItem["type"] {
-  const t = raw.trim();
-  if (isFirst && /^---\n[\s\S]*?(\n)?---$/.test(t)) return "frontmatter";
+  const t = raw.replace(/^\uFEFF/, "").trim();
+  if (isFirst && /^---[ \t]*\n[\s\S]*?(?:\n|^)(?:---|\.\.\.)[ \t]*$/.test(t)) return "frontmatter";
   if (/^```mermaid\b/i.test(t)) return "mermaid";
   if (/^```/.test(t) || /^~~~/.test(t)) return "code";
   if (/^\$\$/.test(t)) return "math";
@@ -771,6 +773,22 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             blocks.splice(idx, 1, ...split);
             commit();
             renderAll();
+          } else if (cmd.id === "frontmatter") {
+            closed = true;
+            cleanupSlash();
+            const cleaned = ta.value.replace(cmd.insert, "").trim();
+            if (blocks[0]?.type === "frontmatter") {
+              if (!cleaned && idx > 0 && blocks.length > 1) blocks.splice(idx, 1);
+              else block.raw = cleaned;
+              commit();
+              renderAll(0);
+            } else {
+              if (!cleaned && blocks.length > 1) blocks.splice(idx, 1);
+              else block.raw = cleaned;
+              blocks.unshift({ id: nextBlockId(), raw: "---\ntitle: \ntags: []\n---", type: "frontmatter" });
+              commit();
+              renderAll(0);
+            }
           }
         });
 
@@ -870,11 +888,22 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             const start = ta.selectionStart;
             const end = ta.selectionEnd;
 
-            if (block.type === "code" || block.type === "mermaid" || block.type === "math") {
+            if (block.type === "code" || block.type === "mermaid" || block.type === "math" || block.type === "frontmatter") {
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 ta.blur();
               }
+              return;
+            }
+
+            if (idx === 0 && val.trim() === "---" && start === val.length && end === val.length) {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              block.raw = "---\n---";
+              block.type = "frontmatter";
+              commit();
+              renderAll(0);
               return;
             }
 
@@ -1025,33 +1054,262 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         });
       };
 
-      // Collapsible YAML Frontmatter Card (strictly index 0)
+      // Interactive Obsidian-style YAML Frontmatter Card (strictly index 0)
       if (idx === 0 && block.type === "frontmatter") {
         const fm = parseFrontmatter(block.raw);
         if (fm) {
+          const entries: FrontmatterEntry[] = fm.entries.map((e) => ({
+            key: e.key,
+            kind: e.kind,
+            values: [...e.values],
+          }));
+
           const body = document.createElement("div");
           body.className = "block-body fm-block-wrap";
-          body.innerHTML = renderFrontmatterCardHtml(fm.entries);
-          const card = body.querySelector(".fm-card");
-          const header = body.querySelector(".fm-header");
-          if (card && header) {
-            const toggle = document.createElement("button");
-            toggle.type = "button";
-            toggle.className = "fm-toggle-btn";
-            toggle.textContent = "Ocultar";
-            toggle.addEventListener("click", (e) => {
-              e.stopPropagation();
-              const collapsed = card.classList.toggle("collapsed");
-              toggle.textContent = collapsed ? "Mostrar" : "Ocultar";
-            });
-            header.appendChild(toggle);
-          }
-          body.addEventListener("click", (e) => {
-            if ((e.target as HTMLElement).closest(".fm-toggle-btn")) return;
+          const card = document.createElement("div");
+          card.className = `fm-card${fmCollapsed ? " collapsed" : ""}`;
+          card.dataset.fm = "true";
+
+          const header = document.createElement("div");
+          header.className = "fm-header";
+          const headerLeft = document.createElement("span");
+          headerLeft.className = "fm-header-left";
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = "Propriedades";
+          const countSpan = document.createElement("span");
+          countSpan.className = "fm-count";
+          countSpan.textContent = String(entries.length);
+          headerLeft.append(titleSpan, countSpan);
+
+          const actions = document.createElement("span");
+          actions.className = "fm-header-actions";
+          const yamlBtn = document.createElement("button");
+          yamlBtn.type = "button";
+          yamlBtn.className = "fm-action-btn";
+          yamlBtn.title = "Editar YAML bruto";
+          yamlBtn.textContent = "YAML";
+          yamlBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
             openRawEdit();
           });
+
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "fm-toggle-btn fm-action-btn";
+          toggle.textContent = fmCollapsed ? "Mostrar" : "Ocultar";
+          toggle.addEventListener("click", (e) => {
+            e.stopPropagation();
+            fmCollapsed = card.classList.toggle("collapsed");
+            toggle.textContent = fmCollapsed ? "Mostrar" : "Ocultar";
+          });
+          actions.append(yamlBtn, toggle);
+          header.append(headerLeft, actions);
+
+          const rowsWrap = document.createElement("div");
+          rowsWrap.className = "fm-body fm-rows";
+
+          const saveFm = (): void => {
+            countSpan.textContent = String(entries.filter((en) => en.key.trim().length > 0).length);
+            block.raw = serializeFrontmatter(entries);
+            block.type = "frontmatter";
+            commit();
+          };
+
+          const renderFmRows = (focusKeyIdx?: number): void => {
+            rowsWrap.innerHTML = "";
+            if (entries.length === 0) {
+              const empty = document.createElement("div");
+              empty.className = "fm-empty";
+              empty.textContent = "Nenhuma propriedade adicionada.";
+              rowsWrap.appendChild(empty);
+            }
+            entries.forEach((entry, rIdx) => {
+              const row = document.createElement("div");
+              row.className = "fm-row";
+
+              const keyInput = document.createElement("input");
+              keyInput.type = "text";
+              keyInput.className = "fm-key-input";
+              keyInput.value = entry.key;
+              keyInput.placeholder = "chave";
+              keyInput.spellcheck = false;
+              keyInput.addEventListener("blur", () => {
+                const nextKey = keyInput.value.trim();
+                if (!nextKey && entry.values.every((v) => !v.trim())) {
+                  entries.splice(rIdx, 1);
+                  saveFm();
+                  renderFmRows();
+                  return;
+                }
+                entry.key = nextKey;
+                if ((nextKey === "tags" || nextKey === "aliases") && entry.kind === "text" && entry.values.every((v) => !v.trim())) {
+                  entry.kind = "list";
+                  entry.values = [];
+                  saveFm();
+                  renderFmRows();
+                  return;
+                }
+                saveFm();
+              });
+              keyInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  keyInput.blur();
+                }
+              });
+
+              const valWrap = document.createElement("div");
+              valWrap.className = "fm-val";
+
+              if (entry.kind === "list") {
+                const listEl = document.createElement("div");
+                listEl.className = "fm-chip-list";
+                entry.values.forEach((chipVal, cIdx) => {
+                  const chip = document.createElement("span");
+                  chip.className = "fm-chip";
+                  chip.textContent = chipVal;
+                  const rm = document.createElement("button");
+                  rm.type = "button";
+                  rm.className = "fm-chip-remove";
+                  rm.textContent = "×";
+                  rm.title = "Remover item";
+                  rm.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    entry.values.splice(cIdx, 1);
+                    saveFm();
+                    renderFmRows();
+                  });
+                  chip.appendChild(rm);
+                  listEl.appendChild(chip);
+                });
+                const chipInput = document.createElement("input");
+                chipInput.type = "text";
+                chipInput.className = "fm-chip-input";
+                chipInput.placeholder = "+ item";
+                chipInput.spellcheck = false;
+                const commitChip = (): void => {
+                  const rawItems = chipInput.value
+                    .split(",")
+                    .map((v) => v.trim())
+                    .filter(Boolean);
+                  if (rawItems.length === 0) return;
+                  entry.values.push(...rawItems);
+                  chipInput.value = "";
+                  saveFm();
+                  renderFmRows();
+                };
+                chipInput.addEventListener("keydown", (e) => {
+                  if (e.key === "Enter" || e.key === ",") {
+                    e.preventDefault();
+                    commitChip();
+                  } else if (e.key === "Backspace" && chipInput.value === "" && entry.values.length > 0) {
+                    entry.values.pop();
+                    saveFm();
+                    renderFmRows();
+                  }
+                });
+                chipInput.addEventListener("blur", commitChip);
+                listEl.appendChild(chipInput);
+                valWrap.appendChild(listEl);
+              } else if (entry.kind === "boolean") {
+                const label = document.createElement("label");
+                label.className = "fm-bool-wrap";
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.className = "fm-bool-input";
+                cb.checked = entry.values[0] === "true";
+                const txt = document.createElement("span");
+                txt.textContent = cb.checked ? "true" : "false";
+                cb.addEventListener("change", () => {
+                  entry.values = [cb.checked ? "true" : "false"];
+                  txt.textContent = cb.checked ? "true" : "false";
+                  saveFm();
+                });
+                label.append(cb, txt);
+                valWrap.appendChild(label);
+              } else {
+                const valInput = document.createElement("input");
+                valInput.type = "text";
+                valInput.className = "fm-val-input";
+                valInput.value = entry.values[0] ?? "";
+                valInput.placeholder = "Valor…";
+                const commitVal = (): void => {
+                  const next = valInput.value.trim();
+                  if (/^(true|false)$/i.test(next)) {
+                    entry.kind = "boolean";
+                    entry.values = [next.toLowerCase()];
+                    saveFm();
+                    renderFmRows();
+                    return;
+                  }
+                  if (next.startsWith("[") && next.endsWith("]")) {
+                    const inner = next.slice(1, -1).trim();
+                    entry.kind = "list";
+                    entry.values = inner ? inner.split(",").map((v) => v.trim()).filter(Boolean) : [];
+                    saveFm();
+                    renderFmRows();
+                    return;
+                  }
+                  entry.values = [valInput.value];
+                  saveFm();
+                };
+                valInput.addEventListener("blur", commitVal);
+                valInput.addEventListener("keydown", (e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    valInput.blur();
+                  }
+                });
+                valWrap.appendChild(valInput);
+              }
+
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "fm-row-del";
+              delBtn.title = "Remover propriedade";
+              delBtn.textContent = "×";
+              delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                entries.splice(rIdx, 1);
+                saveFm();
+                renderFmRows();
+              });
+
+              row.append(keyInput, valWrap, delBtn);
+              rowsWrap.appendChild(row);
+              if (focusKeyIdx === rIdx) {
+                window.setTimeout(() => keyInput.focus(), 0);
+              }
+            });
+          };
+
+          const footer = document.createElement("div");
+          footer.className = "fm-footer";
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "fm-add-btn";
+          addBtn.textContent = "+ Adicionar propriedade";
+          addBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (fmCollapsed) {
+              fmCollapsed = false;
+              card.classList.remove("collapsed");
+              toggle.textContent = "Ocultar";
+            }
+            entries.push({ key: "", kind: "text", values: [""] });
+            renderFmRows(entries.length - 1);
+          });
+          footer.appendChild(addBtn);
+
+          card.append(header, rowsWrap, footer);
+          body.appendChild(card);
           wrap.appendChild(body);
           container.appendChild(wrap);
+          renderFmRows(focusIndex === 0 && entries.length === 0 ? undefined : undefined);
+          if (focusIndex === 0 && entries.length === 0) {
+            entries.push({ key: "", kind: "text", values: [""] });
+            renderFmRows(0);
+          }
           return;
         }
       }
