@@ -58,11 +58,11 @@ const GRAPHITE_CSS = `
 }
 .top-tab.active::before {
   left: -10px;
-  background: radial-gradient(circle at 0 0, var(--bg-panel) 7.4px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10.2px);
+  background: radial-gradient(circle at 0 0, transparent 7.6px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10px);
 }
 .top-tab.active::after {
   right: -10px;
-  background: radial-gradient(circle at 100% 0, var(--bg-panel) 7.4px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10.2px);
+  background: radial-gradient(circle at 100% 0, transparent 7.6px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10px);
 }
 .list-item {
   border: 1.5px solid transparent;
@@ -398,11 +398,11 @@ const FLUENT_CSS = `
 }
 .top-tab.active::before {
   left: -10px;
-  background: radial-gradient(circle at 0 0, var(--bg-app) 8.4px, var(--border) 9px, var(--border) 9.8px, var(--bg-editor) 10.2px);
+  background: radial-gradient(circle at 0 0, transparent 8.5px, var(--border) 8.9px, var(--border) 9.7px, var(--bg-editor) 10px);
 }
 .top-tab.active::after {
   right: -10px;
-  background: radial-gradient(circle at 100% 0, var(--bg-app) 8.4px, var(--border) 9px, var(--border) 9.8px, var(--bg-editor) 10.2px);
+  background: radial-gradient(circle at 100% 0, transparent 8.5px, var(--border) 8.9px, var(--border) 9.7px, var(--bg-editor) 10px);
 }
 .list-item {
   border: 1px solid transparent;
