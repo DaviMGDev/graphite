@@ -36,7 +36,7 @@ const GRAPHITE_CSS = `
 }
 .top-tab {
   border-radius: 9px 9px 0 0;
-  border: 1.5px solid transparent;
+  border: 2px solid transparent;
   border-bottom: none;
 }
 .top-tab:not(.active)::before {
@@ -384,7 +384,8 @@ const FLUENT_CSS = `
   box-shadow: var(--shadow-sm);
 }
 .top-tab {
-  border: none;
+  border: 1px solid transparent;
+  border-bottom: none;
   border-radius: 10px 10px 0 0;
 }
 .top-tab:not(.active)::before {

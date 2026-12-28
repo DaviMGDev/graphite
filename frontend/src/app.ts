@@ -99,6 +99,8 @@ interface DomRefs {
   sidebar: HTMLElement;
   editorArea: HTMLElement;
   tabStrip: HTMLElement;
+  btnTabScrollLeft: HTMLButtonElement;
+  btnTabScrollRight: HTMLButtonElement;
   btnNewTab: HTMLButtonElement;
   panelOutline: HTMLElement;
   docHeader: HTMLElement;
@@ -157,6 +159,8 @@ function initDom(): void {
     sidebar: requireElement("sidebar"),
     editorArea: requireElement("editorArea"),
     tabStrip: requireElement("tab-strip"),
+    btnTabScrollLeft: requireElement<HTMLButtonElement>("btn-tab-scroll-left"),
+    btnTabScrollRight: requireElement<HTMLButtonElement>("btn-tab-scroll-right"),
     btnNewTab: requireElement("btn-new-tab"),
     panelOutline: requireElement("panel-outline"),
     docHeader: requireElement("doc-header"),
@@ -1681,6 +1685,18 @@ function setViewMode(mode: ViewMode, focus = true): void {
   if (mode === "source" && focus) focusSourceEditor();
 }
 
+function syncTabStripOverflow(): void {
+  const strip = dom.tabStrip;
+  const overflows = strip.scrollWidth > strip.clientWidth + 2;
+  dom.btnTabScrollLeft.hidden = !overflows;
+  dom.btnTabScrollRight.hidden = !overflows;
+  if (overflows) {
+    dom.btnTabScrollLeft.disabled = strip.scrollLeft <= 1;
+    dom.btnTabScrollRight.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+  }
+  strip.classList.toggle("is-scrolled-left", strip.scrollLeft > 2);
+}
+
 function renderDocLabel(): void {
   dom.tabStrip.innerHTML = state.tabs
     .map((tab) => {
@@ -1694,6 +1710,14 @@ function renderDocLabel(): void {
       </div>`;
     })
     .join("");
+  window.requestAnimationFrame(() => {
+    dom.tabStrip.querySelector<HTMLElement>(".top-tab.active")?.scrollIntoView({
+      behavior: "auto",
+      inline: "nearest",
+      block: "nearest",
+    });
+    syncTabStripOverflow();
+  });
 }
 
 function syncSidebarTabs(): void {
@@ -2698,6 +2722,27 @@ function wireEvents(): void {
 
   dom.btnSidebar.addEventListener("click", () => toggleSidebar());
   dom.btnNewTab.addEventListener("click", () => newTab());
+  dom.tabStrip.addEventListener(
+    "wheel",
+    (event) => {
+      if (dom.tabStrip.scrollWidth <= dom.tabStrip.clientWidth + 2) return;
+      const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (delta !== 0) {
+        event.preventDefault();
+        dom.tabStrip.scrollLeft += delta;
+        syncTabStripOverflow();
+      }
+    },
+    { passive: false },
+  );
+  dom.tabStrip.addEventListener("scroll", syncTabStripOverflow, { passive: true });
+  dom.btnTabScrollLeft.addEventListener("click", () => {
+    dom.tabStrip.scrollBy({ left: -200, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  });
+  dom.btnTabScrollRight.addEventListener("click", () => {
+    dom.tabStrip.scrollBy({ left: 200, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  });
+  window.addEventListener("resize", syncTabStripOverflow);
   dom.tabStrip.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target) return;
