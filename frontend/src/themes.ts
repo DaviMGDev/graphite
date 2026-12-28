@@ -34,10 +34,16 @@ const GRAPHITE_CSS = `
   border-right: none;
   box-shadow: none;
 }
+.top-tab {
+  border-radius: 7px 7px 0 0;
+  border: 1.5px solid transparent;
+  border-bottom: none;
+}
 .top-tab.active {
   background: var(--bg-editor);
   border: 2px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  border-bottom: none;
+  box-shadow: none;
   color: var(--text-primary);
 }
 .list-item {
@@ -88,7 +94,7 @@ const GRAPHITE_CSS = `
 }
 .btn-danger {
   background: var(--danger);
-  color: var(--text-on-accent);
+  color: var(--bg-panel);
   border-color: var(--border-strong);
 }
 .btn-ghost {
@@ -104,7 +110,7 @@ const GRAPHITE_CSS = `
 }
 .settings-nav-btn.active {
   background: var(--bg-active);
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--accent);
   box-shadow: var(--shadow-sm);
   color: var(--text-primary);
 }
@@ -113,8 +119,8 @@ const GRAPHITE_CSS = `
   background: var(--bg-input);
 }
 .segmented-btn.active {
-  background: var(--text-primary);
-  color: var(--bg-panel);
+  background: var(--accent);
+  color: var(--text-on-accent);
   border-color: var(--border-strong);
   box-shadow: none;
 }
@@ -164,7 +170,7 @@ const GRAPHITE_CSS = `
 }
 .theme-card.active,
 .icon-pack-card.active {
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--accent);
   background: var(--bg-active);
   box-shadow: var(--shadow);
 }
@@ -185,7 +191,7 @@ const GRAPHITE_CSS = `
   padding-bottom: .25em;
 }
 .markdown-body blockquote {
-  border-left: 3px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
   background: var(--bg-elevated);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: .5em 1em;
@@ -213,9 +219,9 @@ table.obsidian-table {
   margin: 1.25em 0;
 }
 .markdown-body .wikilink {
-  color: var(--text-primary);
+  color: var(--accent);
   text-decoration: none;
-  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
 }
 .markdown-body .wikilink.unresolved {
   opacity: .72;
@@ -353,14 +359,32 @@ const FLUENT_CSS = `
   box-shadow: var(--shadow-sm);
 }
 .top-tab {
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: none;
+  border-radius: 10px 10px 0 0;
 }
 .top-tab.active {
-  background: var(--bg-elevated);
+  background: var(--bg-editor);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  border-bottom: none;
+  box-shadow: none;
   color: var(--text-primary);
+}
+.top-tab.active::before,
+.top-tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+.top-tab.active::before {
+  left: -11px;
+  background: radial-gradient(circle at 0 0, transparent 9px, var(--border) 9px, var(--border) 10px, var(--bg-editor) 10px);
+}
+.top-tab.active::after {
+  right: -11px;
+  background: radial-gradient(circle at 100% 0, transparent 9px, var(--border) 9px, var(--border) 10px, var(--bg-editor) 10px);
 }
 .list-item {
   border: 1px solid transparent;
@@ -724,6 +748,26 @@ export const BUILTIN_FONTS: BuiltinFontOption[] = [
   { id: "jetbrains-mono", name: "JetBrains Mono", kind: "mono", hint: "ligaduras", description: "Monoespaçada com suporte a ligaduras.", stack: MONO_FONT_STACKS["jetbrains-mono"] },
   { id: "cascadia-code", name: "Cascadia Code", kind: "mono", hint: "ligaduras", description: "Monoespaçada da Microsoft com ligaduras.", stack: MONO_FONT_STACKS["cascadia-code"] },
   { id: "consolas", name: "Consolas", kind: "mono", hint: "clássica", description: "Monoespaçada clássica do Windows.", stack: MONO_FONT_STACKS.consolas },
+];
+
+export interface AccentPreset {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export const ACCENT_PRESETS: AccentPreset[] = [
+  { id: "default", name: "Padrão do tema", hex: "" },
+  { id: "graphite-light", name: "Grafite Claro", hex: "#e6e6e6" },
+  { id: "graphite-dark", name: "Grafite Escuro", hex: "#1c1c1c" },
+  { id: "fluent-blue", name: "Azul Fluent", hex: "#60cdff" },
+  { id: "cobalt", name: "Azul Cobalto", hex: "#2563eb" },
+  { id: "violet", name: "Violeta", hex: "#a855f7" },
+  { id: "emerald", name: "Esmeralda", hex: "#10b981" },
+  { id: "teal", name: "Turquesa", hex: "#14b8a6" },
+  { id: "amber", name: "Âmbar", hex: "#f59e0b" },
+  { id: "orange", name: "Laranja", hex: "#f97316" },
+  { id: "rose", name: "Rosa", hex: "#f43f5e" },
 ];
 
 export function customFontStack(familyName: string, fallback: string): string {

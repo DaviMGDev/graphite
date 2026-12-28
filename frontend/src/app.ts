@@ -14,7 +14,7 @@ import type {
 import { Events, Window as WailsWindow } from "@wailsio/runtime";
 import { applyAppearance } from "./appearance.js";
 import { hydrateIcons, iconSvg } from "./icons.js";
-import { builtinMonoFontStack, builtinThemes, builtinUiFontStack, BUILTIN_FONTS } from "./themes.js";
+import { ACCENT_PRESETS, builtinMonoFontStack, builtinThemes, builtinUiFontStack, BUILTIN_FONTS } from "./themes.js";
 import {
   escapeHtml,
   extractOutline,
@@ -2459,10 +2459,30 @@ function openPalette(): void {
     })),
   });
 
+  const buildAccentPage = (): PalettePage => {
+    const cur = (state.settings.accentColor ?? "").toLowerCase();
+    return {
+      title: "Trocar cor primária",
+      placeholder: "Escolha a cor de destaque (preview ao vivo)…",
+      onCancel: revertAppearancePreview,
+      items: ACCENT_PRESETS.map((p) => ({
+        id: `accent:${p.id}`,
+        label: p.name,
+        group: "Cor",
+        keywords: `${p.id} ${p.hex} primaria destaque accent`,
+        badge: p.hex || "Tema",
+        active: cur === p.hex,
+        onPreview: () => previewAppearancePatch({ accentColor: p.hex }),
+        action: () => void updateSettings({ accentColor: p.hex }).catch(toastError),
+      })),
+    };
+  };
+
   const items: PaletteItem[] = [
     { id: "find", label: "Localizar…", group: "Editar", shortcut: "Ctrl+F", keywords: "buscar search find", action: () => openFindBar({ replace: false }) },
     { id: "replace", label: "Localizar e substituir…", group: "Editar", shortcut: "Ctrl+H", keywords: "replace trocar", action: () => openFindBar({ replace: true }) },
     { id: "switch-theme", label: "Trocar tema…", group: "Tema", keywords: "theme aparencia graphite fluent cores", children: buildThemePage },
+    { id: "switch-accent", label: "Trocar cor primária…", group: "Tema", keywords: "accent cor primaria destaque color", children: buildAccentPage },
     { id: "switch-icons", label: "Trocar pacote de ícones…", group: "Tema", keywords: "icons sketch fluent", children: buildIconPackPage },
     { id: "switch-font-ui", label: "Trocar fonte da interface…", group: "Tipografia", keywords: "font letra ui", children: buildUiFontPage },
     { id: "switch-font-mono", label: "Trocar fonte de código…", group: "Tipografia", keywords: "font mono code", children: buildMonoFontPage },
@@ -2815,6 +2835,7 @@ function normalizeSettings(raw: Settings | null | undefined): Settings {
     ligatures: value.ligatures !== false,
     inlineTitle: value.inlineTitle !== false,
     autoSave: value.autoSave === true,
+    accentColor: typeof value.accentColor === "string" ? value.accentColor : "",
     recentFiles: cleanRecents(value.recentFiles ?? []),
   };
 }

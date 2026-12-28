@@ -91,6 +91,7 @@ export interface Settings {
     "ligatures": boolean;
     "inlineTitle": boolean;
     "autoSave": boolean;
+    "accentColor": string;
     "recentFiles": string[] | null;
 }
 

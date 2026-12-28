@@ -178,6 +178,22 @@ func (s *Store) normalizeSettings(in Settings) Settings {
 	}
 	out.FontUI = s.normalizeFontChoice(out.FontUI)
 	out.FontMono = s.normalizeFontChoice(out.FontMono)
+	out.AccentColor = strings.ToLower(strings.TrimSpace(out.AccentColor))
+	if out.AccentColor != "" {
+		validHex := len(out.AccentColor) == 7 && out.AccentColor[0] == '#'
+		if validHex {
+			for i := 1; i < 7; i++ {
+				c := out.AccentColor[i]
+				if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+					validHex = false
+					break
+				}
+			}
+		}
+		if !validHex {
+			out.AccentColor = ""
+		}
+	}
 	if out.RecentFiles == nil {
 		out.RecentFiles = []string{}
 	}

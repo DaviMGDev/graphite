@@ -102,7 +102,19 @@ export function resolveThemeMode(theme: ThemeInfo, wanted: string): "dark" | "li
   return modes.includes("light") ? "light" : "dark";
 }
 
-/** Applies theme CSS, mode, icon pack, fonts and ligature preferences to the DOM. */
+function relativeLuminance(hex: string): number {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function computeTextOnAccent(hex: string): "#111111" | "#ffffff" {
+  return relativeLuminance(hex) > 0.194 ? "#111111" : "#ffffff";
+}
+
+/** Applies theme CSS, mode, icon pack, fonts, accent color and ligature preferences to the DOM. */
 export async function applyAppearance(
   themes: ThemeInfo[],
   iconPacks: IconPackInfo[],
@@ -118,6 +130,34 @@ export async function applyAppearance(
   root.dataset.theme = theme.id;
   root.dataset.mode = mode;
   root.dataset.ligatures = settings.ligatures ? "on" : "off";
+
+  const customAccent = /^#[0-9a-fA-F]{6}$/.test(settings.accentColor ?? "")
+    ? settings.accentColor.toLowerCase()
+    : "";
+  if (customAccent) {
+    const lum = relativeLuminance(customAccent);
+    const hover =
+      mode === "dark"
+        ? lum > 0.85
+          ? `color-mix(in srgb, ${customAccent} 82%, #000000)`
+          : `color-mix(in srgb, ${customAccent} 84%, #ffffff)`
+        : lum < 0.08
+          ? `color-mix(in srgb, ${customAccent} 82%, #ffffff)`
+          : `color-mix(in srgb, ${customAccent} 84%, #000000)`;
+    root.style.setProperty("--accent", customAccent);
+    root.style.setProperty("--accent-hover", hover);
+    root.style.setProperty("--accent-soft", `color-mix(in srgb, ${customAccent} ${mode === "dark" ? "16%" : "12%"}, transparent)`);
+    root.style.setProperty("--accent-border", `color-mix(in srgb, ${customAccent} ${mode === "dark" ? "55%" : "45%"}, transparent)`);
+    root.style.setProperty("--text-on-accent", computeTextOnAccent(customAccent));
+    root.dataset.customAccent = "on";
+  } else {
+    root.style.removeProperty("--accent");
+    root.style.removeProperty("--accent-hover");
+    root.style.removeProperty("--accent-soft");
+    root.style.removeProperty("--accent-border");
+    root.style.removeProperty("--text-on-accent");
+    delete root.dataset.customAccent;
+  }
 
   configureIcons(iconPacks, settings.iconPack, theme.defaultIconPack || "sketch");
 

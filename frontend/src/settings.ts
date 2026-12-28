@@ -1,6 +1,6 @@
 import type { FontInfo, IconPackInfo, Settings, ThemeInfo } from "../bindings/github.com/DaviMGDev/graphite/models.js";
 import { hydrateIcons, iconSvg, previewIconSvg } from "./icons.js";
-import { BUILTIN_FONTS, LIGATURE_SAMPLE } from "./themes.js";
+import { ACCENT_PRESETS, BUILTIN_FONTS, LIGATURE_SAMPLE } from "./themes.js";
 import { escapeHtml } from "./markdown.js";
 import { showToast, trapTabKey } from "./overlay.js";
 import { errorMessage } from "./util.js";
@@ -155,6 +155,14 @@ function renderAppearance(ctx: SettingsContext): string {
     })
     .join("");
 
+  const currentAccent = (ctx.settings.accentColor ?? "").toLowerCase();
+  const accentSwatches = ACCENT_PRESETS.map((preset) => {
+    const selected = currentAccent === preset.hex;
+    const isDefault = preset.hex === "";
+    return `<button type="button" class="accent-swatch-btn${selected ? " active" : ""}${isDefault ? " is-default" : ""}" data-settings-action="select-accent" data-accent="${escapeHtml(preset.hex)}" data-focus-key="accent-${escapeHtml(preset.id)}" title="${escapeHtml(preset.name)}" aria-label="${escapeHtml(preset.name)}" aria-pressed="${selected}">${isDefault ? `<span>Padrão</span>` : `<span class="accent-swatch-dot" style="background:${escapeHtml(preset.hex)}"></span>`}</button>`;
+  }).join("");
+  const pickerValue = /^#[0-9a-f]{6}$/.test(currentAccent) ? currentAccent : activeTheme.id === "fluent" ? "#60cdff" : "#e6e6e6";
+
   return `
     <section class="settings-section">
       <h2 class="settings-title">Tema</h2>
@@ -168,6 +176,17 @@ function renderAppearance(ctx: SettingsContext): string {
         <div class="settings-actions">
           <button type="button" class="btn btn-primary" data-settings-action="import-theme" data-focus-key="import-theme" data-icon="import"><span>Importar tema (.zip)</span></button>
           ${activeTheme.builtin ? "" : `<button type="button" class="btn btn-danger" data-settings-action="delete-theme" data-theme-id="${escapeHtml(activeTheme.id)}" data-focus-key="delete-theme" data-icon="trash"><span>Remover tema importado</span></button>`}
+        </div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Cor primária (destaque)</span>
+        <div class="accent-controls">
+          <div class="accent-swatch-row" role="group" aria-label="Cores de destaque">${accentSwatches}</div>
+          <div class="accent-picker-wrap">
+            <input type="color" class="accent-color-input" data-setting="accentColor" data-focus-key="accent-picker" value="${escapeHtml(pickerValue)}" aria-label="Escolher cor primária personalizada" />
+            <code class="accent-hex-label">${escapeHtml(currentAccent || "padrão")}</code>
+            ${currentAccent ? `<button type="button" class="btn btn-compact" data-settings-action="select-accent" data-accent=""><span>Restaurar</span></button>` : ""}
+          </div>
         </div>
       </div>
       <p class="settings-hint">Temas importados ficam em <code>%APPDATA%\\Graphite\\themes</code>. O CSS do pacote é limitado ao próprio tema e não pode carregar recursos remotos.</p>
@@ -535,6 +554,14 @@ async function handleSettingsClick(event: MouseEvent): Promise<void> {
       });
       break;
     }
+    case "select-accent": {
+      const accent = target.dataset.accent ?? "";
+      await runAction(async () => {
+        await hooks.updateSettings({ accentColor: accent });
+        renderSettings();
+      });
+      break;
+    }
     case "select-mode": {
       const raw = target.dataset.mode;
       const mode = raw === "light" ? "light" : raw === "system" ? "system" : "dark";
@@ -624,6 +651,7 @@ async function handleSettingsChange(event: Event): Promise<void> {
     else if (key === "ligatures" && target instanceof HTMLInputElement) await hooks.updateSettings({ ligatures: target.checked });
     else if (key === "inlineTitle" && target instanceof HTMLInputElement) await hooks.updateSettings({ inlineTitle: target.checked });
     else if (key === "autoSave" && target instanceof HTMLInputElement) await hooks.updateSettings({ autoSave: target.checked });
+    else if (key === "accentColor") await hooks.updateSettings({ accentColor: target.value });
     renderSettings(target.dataset.focusKey);
   });
 }
