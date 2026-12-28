@@ -11,7 +11,7 @@ export interface MenuItemEntry {
   role?: "menuitem" | "menuitemradio" | "menuitemcheckbox";
   danger?: boolean;
   disabled?: boolean;
-  action: () => void;
+  action: () => unknown;
 }
 
 export interface MenuSepEntry {
@@ -41,6 +41,12 @@ let activeOnClose: (() => void) | null = null;
 
 export function isPopupMenuOpen(): boolean {
   return activeMenu !== null;
+}
+
+export function closePopupMenuIf(className: string, restoreFocus = false): void {
+  if (activeMenu?.classList.contains(className)) {
+    closePopupMenu(restoreFocus);
+  }
 }
 
 export function closePopupMenu(restoreFocus = false): void {
@@ -108,7 +114,7 @@ export function openPopupMenu(opts: OpenMenuOptions): HTMLElement {
   menu.style.right = "auto";
   menu.style.bottom = "auto";
 
-  const actionMap = new Map<number, () => void>();
+  const actionMap = new Map<number, () => unknown>();
 
   const renderItems = (focusIdx?: number): void => {
     const entries = opts.getItems ? opts.getItems() : (opts.items ?? []);
@@ -175,11 +181,14 @@ export function openPopupMenu(opts: OpenMenuOptions): HTMLElement {
       const itemIdx = Number(btn.dataset.menuIdx);
       const action = actionMap.get(itemIdx);
       if (opts.keepOpen) {
-        action?.();
-        if (activeMenu === menu) {
-          window.setTimeout(() => {
-            if (activeMenu === menu) renderItems(itemIdx);
-          }, 0);
+        const result = action?.();
+        const refresh = (): void => {
+          if (activeMenu === menu) renderItems(itemIdx);
+        };
+        if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+          Promise.resolve(result).finally(refresh);
+        } else {
+          window.setTimeout(refresh, 0);
         }
       } else {
         closePopupMenu(false);
@@ -236,15 +245,17 @@ export function openPopupMenu(opts: OpenMenuOptions): HTMLElement {
     { capture: true, signal },
   );
 
-  document.addEventListener(
-    "scroll",
-    (e) => {
-      const target = e.target as Node | null;
-      if (target && menu.contains(target)) return;
-      closePopupMenu(false);
-    },
-    { capture: true, passive: true, signal },
-  );
+  if (!opts.keepOpen) {
+    document.addEventListener(
+      "scroll",
+      (e) => {
+        const target = e.target as Node | null;
+        if (target && menu.contains(target)) return;
+        closePopupMenu(false);
+      },
+      { capture: true, passive: true, signal },
+    );
+  }
 
   window.addEventListener("resize", () => closePopupMenu(false), { signal });
   window.addEventListener("blur", () => closePopupMenu(false), { signal });

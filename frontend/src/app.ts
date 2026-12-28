@@ -770,7 +770,6 @@ function focusSourceEditor(): void {
 }
 
 function newTab(): void {
-  closeMenu(false);
   if (state.tabs.length >= MAX_TABS) {
     showToast(`Limite de ${MAX_TABS} abas abertas atingido. Feche uma aba para continuar.`, "error");
     return;
@@ -1918,7 +1917,7 @@ function buildAppMenuEntries(): MenuEntry[] {
       shortcut: "Ctrl+2",
       role: "menuitemradio",
       checked: state.viewMode === "source",
-      action: () => setViewMode("source"),
+      action: () => setViewMode("source", false),
     },
     {
       label: "Modo Leitura",
@@ -1950,7 +1949,7 @@ function buildAppMenuEntries(): MenuEntry[] {
       checked: Boolean(state.settings.autoSave),
       action: () => {
         const next = !state.settings.autoSave;
-        void updateSettings({ autoSave: next })
+        return updateSettings({ autoSave: next })
           .then(() => showToast(next ? "Auto-save ligado." : "Auto-save desligado.", "info"))
           .catch(toastError);
       },
@@ -1959,7 +1958,7 @@ function buildAppMenuEntries(): MenuEntry[] {
       label: `Alternar para modo ${targetMode}`,
       icon: modeIcon,
       disabled: !bothModes,
-      action: () => void toggleMode().catch(toastError),
+      action: () => toggleMode().catch(toastError),
     },
     { label: "Configurações…", icon: "settings", shortcut: "Ctrl+,", action: () => { closeMenu(false); openSettings(); } },
   ];

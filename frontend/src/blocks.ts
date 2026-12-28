@@ -1,5 +1,5 @@
 import { parseFrontmatter, renderFrontmatterCardHtml, renderMarkdown, renderMermaidIn } from "./markdown.js";
-import { closePopupMenu, openPopupMenu } from "./menu.js";
+import { closePopupMenuIf, openPopupMenu } from "./menu.js";
 
 export interface BlockItem {
   id: string;
@@ -541,7 +541,7 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
 // ---------- Table Context Menu (delegates to unified menu.ts) ----------
 
 function closeContextMenu(): void {
-  closePopupMenu(false);
+  closePopupMenuIf("table-ctx-menu", false);
 }
 
 // ---------- Interactive Block Editor ----------
@@ -1252,19 +1252,6 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
     },
     { signal },
   );
-
-  // Close context menu on outside click / scroll / Escape (guard against closing before menu button click)
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      const target = e.target as Element | null;
-      if (target?.closest(".dropdown-menu")) return;
-      closeContextMenu();
-    },
-    { signal },
-  );
-  document.addEventListener("keydown", (e) => e.key === "Escape" && closeContextMenu(), { signal });
-  editorArea.addEventListener("scroll", () => closeContextMenu(), { signal, passive: true });
 
   renderAll();
 }
