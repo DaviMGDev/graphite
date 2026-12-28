@@ -783,16 +783,78 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             ta.blur();
             return;
           }
-          if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0 && ta.value === "" && blocks.length > 1) {
-            e.preventDefault();
-            closed = true;
-            cleanupSlash();
-            const prevIdx = Math.max(0, idx - 1);
-            const prevLen = blocks[prevIdx].raw.length;
-            blocks.splice(idx, 1);
-            commit();
-            renderAll(prevIdx, prevLen);
-            return;
+          const nonMergeableTypes = new Set<BlockItem["type"]>(["table", "mermaid", "code", "math", "frontmatter"]);
+          if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0) {
+            if (ta.value === "" && blocks.length > 1) {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              const prevIdx = Math.max(0, idx - 1);
+              blocks.splice(idx, 1);
+              const target = blocks[prevIdx];
+              commit();
+              if (target.type === "table" || target.type === "frontmatter") {
+                renderAll();
+              } else {
+                renderAll(prevIdx, target.raw.length);
+              }
+              return;
+            }
+            if (idx > 0) {
+              const prev = blocks[idx - 1];
+              if (prev.type === "hr") {
+                e.preventDefault();
+                closed = true;
+                cleanupSlash();
+                block.raw = ta.value;
+                blocks.splice(idx - 1, 1);
+                commit();
+                renderAll(idx - 1, 0);
+                return;
+              }
+              if (!nonMergeableTypes.has(prev.type) && !nonMergeableTypes.has(block.type) && block.type !== "hr") {
+                e.preventDefault();
+                closed = true;
+                cleanupSlash();
+                const joinPos = prev.raw.length;
+                prev.raw = prev.raw + ta.value;
+                prev.type = classifyBlock(prev.raw, idx - 1 === 0);
+                blocks.splice(idx, 1);
+                commit();
+                renderAll(idx - 1, joinPos);
+                return;
+              }
+            }
+          }
+          if (
+            e.key === "Delete" &&
+            ta.selectionStart === ta.value.length &&
+            ta.selectionEnd === ta.value.length &&
+            idx < blocks.length - 1
+          ) {
+            const next = blocks[idx + 1];
+            if (next.type === "hr") {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              block.raw = ta.value;
+              blocks.splice(idx + 1, 1);
+              commit();
+              renderAll(idx, ta.value.length);
+              return;
+            }
+            if (!nonMergeableTypes.has(block.type) && block.type !== "hr" && !nonMergeableTypes.has(next.type)) {
+              e.preventDefault();
+              closed = true;
+              cleanupSlash();
+              const joinPos = ta.value.length;
+              block.raw = ta.value + next.raw;
+              block.type = classifyBlock(block.raw, idx === 0);
+              blocks.splice(idx + 1, 1);
+              commit();
+              renderAll(idx, joinPos);
+              return;
+            }
           }
           if (e.key === "Enter" && !e.shiftKey) {
             const val = ta.value;
