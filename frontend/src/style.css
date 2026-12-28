@@ -3410,7 +3410,9 @@ kbd {
 .editor-area {
   flex: 1;
   min-width: 0;
+  display: block;
   overflow-y: auto;
+  overflow-x: hidden;
   background: transparent;
   position: relative;
 }
@@ -3422,7 +3424,6 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 100%;
 }
 
 .doc-header {
@@ -3445,14 +3446,36 @@ kbd {
 }
 
 .view.preview {
+  flex: none;
+  overflow: visible;
   padding: 0;
+}
+
+.app-shell[data-view="source"] .editor-area {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-shell[data-view="source"] .editor-container {
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  min-height: 0;
+  gap: 0;
+}
+
+.app-shell[data-view="source"] .doc-header {
+  padding: 12px 28px 6px;
 }
 
 .view.source {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 140px);
+  min-height: 0;
+  overflow: hidden;
 }
 
 .statusbar {
