@@ -299,6 +299,7 @@ function ensureMermaid(mode: "light" | "dark"): void {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
+    htmlLabels: false,
     theme,
     themeVariables: {
       primaryTextColor: mode === "dark" ? "#ECECEC" : "#1C1C1C",

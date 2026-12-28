@@ -328,7 +328,7 @@ async function updateSettings(patch: Partial<Settings>): Promise<void> {
   const applied = await applyAppearance(state.themes, state.iconPacks, state.fonts, next);
   const modeChanged = applied.mode !== state.lastAppliedMode;
   state.lastAppliedMode = applied.mode;
-  if (next.mode !== applied.mode) next.mode = applied.mode;
+  if (next.mode !== "system" && next.mode !== applied.mode) next.mode = applied.mode;
 
   if (applied.warnings.length > 0) {
     if (applied.warnings[0] !== lastFontWarning) {
@@ -1812,7 +1812,13 @@ function updateStatus(): void {
   dom.statusCounts.textContent = `${words} ${words === 1 ? "palavra" : "palavras"} · ${chars} ${chars === 1 ? "caractere" : "caracteres"}`;
 
   const theme = currentTheme();
-  dom.statusTheme.textContent = `${theme?.name ?? "Graphite"} · ${state.lastAppliedMode === "dark" ? "escuro" : "claro"}`;
+  const modeText =
+    state.settings.mode === "system"
+      ? `sistema (${state.lastAppliedMode === "dark" ? "escuro" : "claro"})`
+      : state.lastAppliedMode === "dark"
+        ? "escuro"
+        : "claro";
+  dom.statusTheme.textContent = `${theme?.name ?? "Graphite"} · ${modeText}`;
   updateDirtyDot();
   updateStatusPosition();
 }
@@ -2275,6 +2281,9 @@ function openPalette(): void {
     { id: "reading", label: "Modo Leitura", group: "Exibir", shortcut: "Ctrl+3", action: () => setViewMode("reading") },
     { id: "sidebar", label: state.sidebarOpen ? "Recolher barra lateral" : "Expandir barra lateral", group: "Exibir", shortcut: "Ctrl+\\", action: () => toggleSidebar() },
     { id: "mode", label: "Alternar modo claro / escuro", group: "Tema", action: () => void toggleMode().catch(toastError) },
+    { id: "mode-system", label: "Modo: Sistema", group: "Tema", action: () => void updateSettings({ mode: "system" }).catch(toastError) },
+    { id: "mode-light", label: "Modo: Claro", group: "Tema", action: () => void updateSettings({ mode: "light" }).catch(toastError) },
+    { id: "mode-dark", label: "Modo: Escuro", group: "Tema", action: () => void updateSettings({ mode: "dark" }).catch(toastError) },
     { id: "settings", label: "Abrir Configurações…", group: "App", shortcut: "Ctrl+,", action: () => openSettings() },
     ...state.tabs.map((tab) => ({
       id: `tab:${tab.id}`,
@@ -2497,7 +2506,7 @@ function normalizeSettings(raw: Settings | null | undefined): Settings {
   const value = raw ?? ({} as Partial<Settings>);
   return {
     theme: typeof value.theme === "string" && value.theme ? value.theme : "graphite",
-    mode: value.mode === "light" ? "light" : "dark",
+    mode: value.mode === "light" ? "light" : value.mode === "system" ? "system" : "dark",
     iconPack: typeof value.iconPack === "string" && value.iconPack ? value.iconPack : "auto",
     fontUi: typeof value.fontUi === "string" ? value.fontUi : "",
     fontMono: typeof value.fontMono === "string" ? value.fontMono : "",
@@ -2578,7 +2587,17 @@ async function boot(): Promise<void> {
 
     const applied = await applyAppearance(themes, iconPacks, fonts, settings);
     state.lastAppliedMode = applied.mode;
-    if (settings.mode !== applied.mode) settings.mode = applied.mode;
+    if (settings.mode !== "system" && settings.mode !== applied.mode) settings.mode = applied.mode;
+
+    try {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (state.settings.mode === "system") {
+          void applySettings(state.settings).catch(() => undefined);
+        }
+      });
+    } catch {
+      // matchMedia not available
+    }
 
     const restored = await restoreTabs(session);
     state.tabs = restored.tabs;

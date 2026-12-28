@@ -168,7 +168,7 @@ func (s *Store) normalizeSettings(in Settings) Settings {
 			out.Theme = "graphite"
 		}
 	}
-	if out.Mode != "light" && out.Mode != "dark" {
+	if out.Mode != "light" && out.Mode != "dark" && out.Mode != "system" {
 		out.Mode = "dark"
 	}
 	if out.IconPack != "auto" && !builtinIconIDs[out.IconPack] {

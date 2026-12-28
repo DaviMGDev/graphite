@@ -104,19 +104,22 @@ function renderAppearance(ctx: SettingsContext): string {
     .join("");
 
   const modes = activeTheme.modes ?? ["dark"];
-  const modeButtons = (["light", "dark"] as const)
+  const bothModes = modes.includes("light") && modes.includes("dark");
+  const modeSetting = ctx.settings.mode === "system" ? "system" : activeMode;
+  const modeButtons = (["light", "dark", "system"] as const)
     .map((mode) => {
-      const supported = modes.includes(mode);
-      const selected = activeMode === mode;
-      const icon = mode === "light" ? "sun" : "moon";
-      return `<button type="button" class="segmented-btn ${selected ? "active" : ""}" data-settings-action="select-mode" data-mode="${mode}" data-focus-key="mode-${mode}" aria-pressed="${selected}" ${supported ? "" : "disabled"} data-icon="${icon}"><span>${mode === "light" ? "Claro" : "Escuro"}</span></button>`;
+      const supported = mode === "system" ? bothModes : modes.includes(mode);
+      const selected = modeSetting === mode;
+      const icon = mode === "light" ? "sun" : mode === "dark" ? "moon" : "settings";
+      const label = mode === "light" ? "Claro" : mode === "dark" ? "Escuro" : "Sistema";
+      return `<button type="button" class="segmented-btn ${selected ? "active" : ""}" data-settings-action="select-mode" data-mode="${mode}" data-focus-key="mode-${mode}" aria-pressed="${selected}" ${supported ? "" : "disabled"} data-icon="${icon}"><span>${label}</span></button>`;
     })
     .join("");
 
   return `
     <section class="settings-section">
       <h2 class="settings-title">Tema</h2>
-      <p class="settings-desc">Escolha o tema do aplicativo. Temas importados são pacotes .zip com tokens de cor, aparência e CSS opcional — o Graphite Sketch e o Fluent usam exatamente o mesmo mecanismo.</p>
+      <p class="settings-desc">Escolha o tema do aplicativo. Temas importados são pacotes .zip com tokens de cor, aparência e CSS opcional — o Graphite e o Fluent usam exatamente o mesmo mecanismo.</p>
       <div class="theme-grid">${cards}</div>
       <div class="settings-inline">
         <div class="field-group">
@@ -440,7 +443,8 @@ async function handleSettingsClick(event: MouseEvent): Promise<void> {
       break;
     }
     case "select-mode": {
-      const mode = target.dataset.mode === "light" ? "light" : "dark";
+      const raw = target.dataset.mode;
+      const mode = raw === "light" ? "light" : raw === "system" ? "system" : "dark";
       if (target.hasAttribute("disabled")) return;
       await runAction(async () => {
         await hooks.updateSettings({ mode });

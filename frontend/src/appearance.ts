@@ -80,8 +80,21 @@ export function resolveTheme(themes: ThemeInfo[], themeId: string): ThemeInfo {
   return themes.find((theme) => theme.id === themeId) ?? themes.find((theme) => theme.id === "graphite") ?? themes[0];
 }
 
+export function systemPrefersDark(): boolean {
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return true;
+  }
+}
+
 export function resolveThemeMode(theme: ThemeInfo, wanted: string): "dark" | "light" {
   const modes = theme.modes ?? [];
+  if (wanted === "system") {
+    const preferred = systemPrefersDark() ? "dark" : "light";
+    if (modes.includes(preferred)) return preferred;
+    return modes.includes("dark") ? "dark" : "light";
+  }
   if (wanted === "light" && modes.includes("light")) return "light";
   if (wanted === "dark" && modes.includes("dark")) return "dark";
   if (theme.defaultMode === "light" && modes.includes("light")) return "light";
