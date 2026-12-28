@@ -804,7 +804,7 @@ function activateTab(id: string, focus: "editor" | "tab" | "none" = "none"): voi
   if (changed) {
     dom.viewPreview.scrollTop = 0;
   }
-  renderAll();
+  renderAll(changed && state.viewMode !== "source");
   if (changed) {
     void loadFolderFiles();
     scheduleSessionSave();
@@ -1676,10 +1676,25 @@ function setViewMode(mode: ViewMode, focus = true): void {
 
 let lastSlideTabIds = "";
 let lastSlideActiveId = "";
+let lastSlideRenderKey = "";
+let activeSlideAnim: Animation | null = null;
+
+function syncTabSlideFlushLeft(): void {
+  const activeEl = dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active");
+  const flushLeft =
+    Boolean(activeEl) &&
+    state.sidebarOpen &&
+    dom.btnTabScrollLeft.hidden &&
+    dom.tabStrip.scrollLeft <= 2 &&
+    activeEl === dom.tabStripItems.firstElementChild;
+  dom.tabSlideBg.classList.toggle("is-flush-left", flushLeft);
+}
 
 function syncTabSlide(animate: boolean): void {
   const activeEl = dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active");
   if (!activeEl) {
+    activeSlideAnim?.cancel();
+    activeSlideAnim = null;
     dom.tabSlideBg.classList.remove("is-ready");
     return;
   }
@@ -1687,23 +1702,43 @@ function syncTabSlide(animate: boolean): void {
   const activeRect = activeEl.getBoundingClientRect();
   const left = activeRect.left - stripRect.left + dom.tabStrip.scrollLeft;
   const width = activeRect.width;
-  const flushLeft =
-    state.sidebarOpen &&
-    dom.btnTabScrollLeft.hidden &&
-    dom.tabStrip.scrollLeft <= 2 &&
-    activeEl === dom.tabStripItems.firstElementChild;
-  dom.tabSlideBg.classList.toggle("is-flush-left", flushLeft);
+  syncTabSlideFlushLeft();
 
-  if (!animate || prefersReducedMotion() || !dom.tabSlideBg.classList.contains("is-ready")) {
-    dom.tabSlideBg.classList.add("no-transition");
+  if (animate && !prefersReducedMotion() && dom.tabSlideBg.classList.contains("is-ready")) {
+    const bgRect = dom.tabSlideBg.getBoundingClientRect();
+    const fromLeft = bgRect.left - stripRect.left + dom.tabStrip.scrollLeft;
+    const fromWidth = bgRect.width;
+    activeSlideAnim?.cancel();
+    activeSlideAnim = null;
+    dom.tabSlideBg.style.transform = `translate3d(${left}px, 0, 0)`;
+    dom.tabSlideBg.style.width = `${width}px`;
+    if (Math.abs(fromLeft - left) > 0.5 || Math.abs(fromWidth - width) > 0.5) {
+      const anim =
+        Math.abs(fromWidth - width) < 0.5
+          ? dom.tabSlideBg.animate(
+              [{ transform: `translate3d(${fromLeft}px, 0, 0)` }, { transform: `translate3d(${left}px, 0, 0)` }],
+              { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+            )
+          : dom.tabSlideBg.animate(
+              [
+                { transform: `translate3d(${fromLeft}px, 0, 0)`, width: `${fromWidth}px` },
+                { transform: `translate3d(${left}px, 0, 0)`, width: `${width}px` },
+              ],
+              { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+            );
+      activeSlideAnim = anim;
+      const clear = (): void => {
+        if (activeSlideAnim === anim) activeSlideAnim = null;
+      };
+      anim.onfinish = clear;
+      anim.oncancel = clear;
+    }
+  } else {
+    activeSlideAnim?.cancel();
+    activeSlideAnim = null;
     dom.tabSlideBg.style.transform = `translate3d(${left}px, 0, 0)`;
     dom.tabSlideBg.style.width = `${width}px`;
     dom.tabSlideBg.classList.add("is-ready");
-    void dom.tabSlideBg.offsetWidth;
-    dom.tabSlideBg.classList.remove("no-transition");
-  } else {
-    dom.tabSlideBg.style.transform = `translate3d(${left}px, 0, 0)`;
-    dom.tabSlideBg.style.width = `${width}px`;
   }
 }
 
@@ -1717,37 +1752,47 @@ function syncTabStripOverflow(updateSlide = true): void {
     dom.btnTabScrollRight.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
   }
   strip.classList.toggle("is-scrolled-left", strip.scrollLeft > 2);
+  syncTabSlideFlushLeft();
   if (updateSlide) syncTabSlide(false);
 }
 
 function renderDocLabel(): void {
   const currentTabIds = state.tabs.map((t) => t.id).join("\u0000");
+  const renderKey = state.tabs.map((t) => `${t.id}\u0001${t.title}\u0001${t.dirty ? 1 : 0}`).join("\u0000");
   const shouldAnimate =
     currentTabIds === lastSlideTabIds && lastSlideActiveId !== "" && lastSlideActiveId !== state.activeId;
   lastSlideTabIds = currentTabIds;
   lastSlideActiveId = state.activeId;
 
-  dom.tabStripItems.innerHTML = state.tabs
-    .map((tab) => {
-      const active = tab.id === state.activeId;
-      const title = escapeHtml(tab.title || "Sem título");
-      const dirty = tab.dirty ? `<span class="tab-dirty-dot" title="Alterações não salvas" aria-hidden="true"></span>` : "";
-      return `<div class="top-tab${active ? " active" : ""}" role="tab" aria-selected="${active}" data-top-tab-id="${tab.id}" title="${escapeHtml(formatDisplayPath(tab.path) || tab.title)}">
-        ${dirty}
-        <span class="top-tab-title">${title}</span>
-        <button type="button" class="top-tab-close" data-close-tab-id="${tab.id}" aria-label="Fechar aba ${title}" title="Fechar aba">×</button>
-      </div>`;
-    })
-    .join("");
-  window.requestAnimationFrame(() => {
-    dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active")?.scrollIntoView({
-      behavior: "auto",
-      inline: "nearest",
-      block: "nearest",
+  if (renderKey === lastSlideRenderKey && dom.tabStripItems.children.length === state.tabs.length) {
+    Array.from(dom.tabStripItems.children).forEach((el, idx) => {
+      const isActive = state.tabs[idx]?.id === state.activeId;
+      el.classList.toggle("active", isActive);
+      el.setAttribute("aria-selected", String(isActive));
     });
-    syncTabStripOverflow(false);
-    syncTabSlide(shouldAnimate);
+  } else {
+    lastSlideRenderKey = renderKey;
+    dom.tabStripItems.innerHTML = state.tabs
+      .map((tab) => {
+        const active = tab.id === state.activeId;
+        const title = escapeHtml(tab.title || "Sem título");
+        const dirty = tab.dirty ? `<span class="tab-dirty-dot" title="Alterações não salvas" aria-hidden="true"></span>` : "";
+        return `<div class="top-tab${active ? " active" : ""}" role="tab" aria-selected="${active}" data-top-tab-id="${tab.id}" title="${escapeHtml(formatDisplayPath(tab.path) || tab.title)}">
+          ${dirty}
+          <span class="top-tab-title">${title}</span>
+          <button type="button" class="top-tab-close" data-close-tab-id="${tab.id}" aria-label="Fechar aba ${title}" title="Fechar aba">×</button>
+        </div>`;
+      })
+      .join("");
+  }
+
+  dom.tabStripItems.querySelector<HTMLElement>(".top-tab.active")?.scrollIntoView({
+    behavior: "auto",
+    inline: "nearest",
+    block: "nearest",
   });
+  syncTabStripOverflow(false);
+  syncTabSlide(shouldAnimate);
 }
 
 function syncSidebarTabs(): void {
@@ -1877,7 +1922,7 @@ function loadActiveTabIntoEditor(): void {
   }
 }
 
-function renderAll(): void {
+function renderAll(deferPreview = false): void {
   updateSidebarVisibility();
   loadActiveTabIntoEditor();
   editorDirtyFlag = activeTab()?.dirty ?? false;
@@ -1888,7 +1933,15 @@ function renderAll(): void {
   updateModeButton();
   updateStatus();
   updateWindowTitle();
-  if (state.viewMode !== "source") void renderPreview();
+  if (state.viewMode !== "source") {
+    if (deferPreview) {
+      window.requestAnimationFrame(() => {
+        void renderPreview();
+      });
+    } else {
+      void renderPreview();
+    }
+  }
 }
 
 // ---------- Application menu ----------
@@ -2768,14 +2821,14 @@ function wireEvents(): void {
     },
     { passive: false },
   );
-  dom.tabStrip.addEventListener("scroll", syncTabStripOverflow, { passive: true });
+  dom.tabStrip.addEventListener("scroll", () => syncTabStripOverflow(false), { passive: true });
   dom.btnTabScrollLeft.addEventListener("click", () => {
     dom.tabStrip.scrollBy({ left: -200, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
   dom.btnTabScrollRight.addEventListener("click", () => {
     dom.tabStrip.scrollBy({ left: 200, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
-  window.addEventListener("resize", syncTabStripOverflow);
+  window.addEventListener("resize", () => syncTabStripOverflow(true));
   dom.tabStrip.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target) return;

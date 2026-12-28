@@ -37,10 +37,9 @@ const GRAPHITE_CSS = `
 }
 .top-tab {
   border-radius: 9px 9px 0 0;
-  border: 2px solid transparent;
-  border-bottom: none;
+  border: none;
 }
-.top-tab:not(.active)::before {
+.top-tab::before {
   border-radius: 6px;
 }
 .top-tab:not(.active):hover::before {
@@ -393,11 +392,10 @@ const FLUENT_CSS = `
   box-shadow: var(--shadow-sm);
 }
 .top-tab {
-  border: 1px solid transparent;
-  border-bottom: none;
+  border: none;
   border-radius: 10px 10px 0 0;
 }
-.top-tab:not(.active)::before {
+.top-tab::before {
   border-radius: 8px;
   border-color: transparent;
 }

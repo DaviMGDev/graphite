@@ -3957,26 +3957,22 @@ kbd {
   min-width: 90px;
   padding: 0 8px 0 10px;
   border-radius: 6px 6px 0 0;
-  border: 1.5px solid transparent;
-  border-bottom: none;
+  border: none;
   background: transparent;
   color: var(--text-muted);
   font-size: 12.5px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .top-tab:hover {
-  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
 .top-tab.active {
-  background: var(--bg-editor);
+  background: transparent;
   color: var(--text-primary);
-  font-weight: 600;
-  border-color: var(--border-strong);
 }
 
 .top-tab-title {
@@ -4375,16 +4371,13 @@ kbd {
 .top-tab {
   height: 28px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid transparent;
-  border-bottom: 1.5px solid transparent;
+  border: none;
   background: transparent;
   padding: 0 6px 0 10px;
 }
 
 .top-tab.active {
-  background: var(--bg-editor);
-  border: 2px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  background: transparent;
   color: var(--text-primary);
 }
 
@@ -5429,16 +5422,11 @@ table.obsidian-table {
   pointer-events: none;
   z-index: 1;
   opacity: 0;
-  will-change: transform, width;
-  transition: transform 190ms cubic-bezier(0.2, 0, 0, 1), width 190ms cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
 }
 
 .tab-slide-bg.is-ready {
   opacity: 1;
-}
-
-.tab-slide-bg.no-transition {
-  transition: none !important;
 }
 
 .tab-slide-bg::before,
@@ -5448,6 +5436,10 @@ table.obsidian-table {
 
 .tab-slide-bg.is-flush-left::before {
   opacity: 0;
+}
+
+.main-pane {
+  transition: border-top-left-radius 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-shell.sidebar-hidden .tab-strip,
@@ -5472,14 +5464,13 @@ table.obsidian-table {
   flex: 0 1 196px;
   padding: 0 8px 2px 12px;
   border-radius: 10px 10px 0 0;
-  border: 1px solid transparent;
-  border-bottom: none;
+  border: none !important;
   background: transparent;
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
   z-index: 2;
-  transition: color 0.12s ease;
+  transition: color 120ms ease;
 }
 
 .top-tab > * {
@@ -5489,10 +5480,10 @@ table.obsidian-table {
 
 .top-tab.active {
   background: transparent !important;
-  border-color: transparent !important;
+  border: none !important;
   box-shadow: none !important;
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
   z-index: 3;
 }
 
@@ -5521,7 +5512,7 @@ table.obsidian-table {
   color: var(--text-primary);
 }
 
-.top-tab:not(.active)::before {
+.top-tab::before {
   content: "";
   position: absolute;
   top: 0;
@@ -5531,12 +5522,14 @@ table.obsidian-table {
   border-radius: var(--titlebar-btn-radius, 7px);
   background: transparent;
   border: 1px solid transparent;
+  opacity: 0;
   pointer-events: none;
   z-index: 0;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .top-tab:not(.active):hover::before {
+  opacity: 1;
   background: color-mix(in srgb, var(--bg-hover) 82%, transparent);
 }
 
@@ -5780,8 +5773,8 @@ table.obsidian-table {
   transition: color 140ms ease;
 }
 
-.top-tab:not(.active)::before {
-  transition: background-color 120ms ease, border-color 120ms ease;
+.top-tab::before {
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .md-block {
