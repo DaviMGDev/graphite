@@ -779,18 +779,30 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             closed = true;
             cleanupSlash();
             const cleaned = ta.value.replace(cmd.insert, "").trim();
-            if (blocks[0]?.type === "frontmatter") {
-              if (!cleaned && idx > 0 && blocks.length > 1) blocks.splice(idx, 1);
-              else block.raw = cleaned;
-              commit();
-              renderAll(0);
+            if (idx === 0) {
+              block.raw = "---\ntitle: \ntags: []\n---";
+              block.type = "frontmatter";
+              if (cleaned) {
+                blocks.splice(1, 0, { id: nextBlockId(), raw: cleaned, type: classifyBlock(cleaned) });
+              } else if (blocks.length === 1) {
+                blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
+              }
+            } else if (blocks[0]?.type === "frontmatter") {
+              if (!cleaned && blocks.length > 1) blocks.splice(idx, 1);
+              else {
+                block.raw = cleaned;
+                block.type = classifyBlock(cleaned, false);
+              }
             } else {
               if (!cleaned && blocks.length > 1) blocks.splice(idx, 1);
-              else block.raw = cleaned;
+              else {
+                block.raw = cleaned;
+                block.type = classifyBlock(cleaned, false);
+              }
               blocks.unshift({ id: nextBlockId(), raw: "---\ntitle: \ntags: []\n---", type: "frontmatter" });
-              commit();
-              renderAll(0);
             }
+            commit();
+            renderAll(0);
           }
         });
 
@@ -998,7 +1010,33 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             const start = ta.selectionStart;
             const end = ta.selectionEnd;
 
-            if (block.type === "code" || block.type === "mermaid" || block.type === "math" || block.type === "frontmatter") {
+            if (block.type === "frontmatter") {
+              if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                ta.blur();
+                return;
+              }
+              const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+              const lineEndIdx = val.indexOf("\n", start);
+              const lineEnd = lineEndIdx < 0 ? val.length : lineEndIdx;
+              const currentLine = val.slice(lineStart, lineEnd);
+              const afterLine = val.slice(lineEnd);
+              if (lineStart > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(currentLine) && afterLine.trim() === "") {
+                e.preventDefault();
+                closed = true;
+                cleanupSlash();
+                block.raw = val.slice(0, lineEnd).trimEnd();
+                block.type = "frontmatter";
+                if (idx + 1 >= blocks.length) {
+                  blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
+                }
+                commit();
+                renderAll(idx + 1, 0);
+              }
+              return;
+            }
+
+            if (block.type === "code" || block.type === "mermaid" || block.type === "math") {
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 ta.blur();
@@ -1415,10 +1453,16 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
           body.appendChild(card);
           wrap.appendChild(body);
           container.appendChild(wrap);
-          renderFmRows(focusIndex === 0 && entries.length === 0 ? undefined : undefined);
-          if (focusIndex === 0 && entries.length === 0) {
-            entries.push({ key: "", kind: "text", values: [""] });
-            renderFmRows(0);
+          renderFmRows();
+          if (focusIndex === 0) {
+            if (entries.length === 0) {
+              entries.push({ key: "", kind: "text", values: [""] });
+              renderFmRows(0);
+            } else {
+              window.setTimeout(() => {
+                rowsWrap.querySelector<HTMLInputElement>(".fm-val-input, .fm-chip-input, .fm-key-input")?.focus();
+              }, 0);
+            }
           }
           return;
         }
