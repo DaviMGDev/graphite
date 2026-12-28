@@ -35,7 +35,7 @@ const GRAPHITE_CSS = `
   box-shadow: none;
 }
 .top-tab {
-  border-radius: 7px 7px 0 0;
+  border-radius: 9px 9px 0 0;
   border: 1.5px solid transparent;
   border-bottom: none;
 }
@@ -45,6 +45,24 @@ const GRAPHITE_CSS = `
   border-bottom: none;
   box-shadow: none;
   color: var(--text-primary);
+}
+.top-tab.active::before,
+.top-tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  z-index: 3;
+}
+.top-tab.active::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, var(--bg-panel) 7.4px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10.2px);
+}
+.top-tab.active::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, var(--bg-panel) 7.4px, var(--border-strong) 8px, var(--border-strong) 9.6px, var(--bg-editor) 10.2px);
 }
 .list-item {
   border: 1.5px solid transparent;
@@ -379,12 +397,12 @@ const FLUENT_CSS = `
   pointer-events: none;
 }
 .top-tab.active::before {
-  left: -11px;
-  background: radial-gradient(circle at 0 0, transparent 9px, var(--border) 9px, var(--border) 10px, var(--bg-editor) 10px);
+  left: -10px;
+  background: radial-gradient(circle at 0 0, var(--bg-app) 8.4px, var(--border) 9px, var(--border) 9.8px, var(--bg-editor) 10.2px);
 }
 .top-tab.active::after {
-  right: -11px;
-  background: radial-gradient(circle at 100% 0, transparent 9px, var(--border) 9px, var(--border) 10px, var(--bg-editor) 10px);
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, var(--bg-app) 8.4px, var(--border) 9px, var(--border) 9.8px, var(--bg-editor) 10.2px);
 }
 .list-item {
   border: 1px solid transparent;

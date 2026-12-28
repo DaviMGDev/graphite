@@ -5360,15 +5360,28 @@ table.obsidian-table {
 
 .titlebar-tabs {
   align-items: flex-end !important;
-  padding: 6px 8px 0 4px !important;
+  padding: 6px 8px 0 0 !important;
   gap: 4px;
 }
 
 .tab-strip {
   flex: 0 1 auto;
   align-items: flex-end !important;
-  padding: 0 10px 0 10px !important;
+  padding: 0 12px 0 0 !important;
   gap: 2px;
+}
+
+.app-shell.sidebar-hidden .tab-strip,
+.app-shell[data-view="reading"] .tab-strip {
+  padding-left: 10px !important;
+}
+
+.app-shell:not(.sidebar-hidden):not([data-view="reading"]):has(.tab-strip > .top-tab:first-child.active) .main-pane {
+  border-top-left-radius: 0 !important;
+}
+
+.app-shell:not(.sidebar-hidden):not([data-view="reading"]) .top-tab:first-child.active::before {
+  display: none !important;
 }
 
 .top-tab {
