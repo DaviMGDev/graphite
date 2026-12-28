@@ -2,10 +2,12 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -37,9 +39,46 @@ func appDataDir() string {
 	return filepath.Join(base, "Graphite")
 }
 
+const cliVersion = "0.2.0"
+
+func parseCLIArgs(args []string) []string {
+	var paths []string
+	afterDashDash := false
+	for _, arg := range args {
+		if !afterDashDash {
+			switch arg {
+			case "-h", "--help":
+				attachParentConsole()
+				fmt.Print("Graphite — Editor Markdown desktop local-first\n\nUso:\n  graphite [opções] [arquivos...]\n\nOpções:\n  -h, --help      Mostra esta ajuda\n  -v, --version   Mostra a versão do Graphite\n")
+				os.Exit(0)
+			case "-v", "--version":
+				attachParentConsole()
+				fmt.Printf("graphite %s\n", cliVersion)
+				os.Exit(0)
+			case "--":
+				afterDashDash = true
+				continue
+			}
+			if strings.HasPrefix(arg, "-") {
+				attachParentConsole()
+				fmt.Fprintf(os.Stderr, "graphite: opção desconhecida: %s\nUse --help para ver as opções disponíveis.\n", arg)
+				os.Exit(2)
+			}
+		}
+		if abs, err := filepath.Abs(arg); err == nil {
+			paths = append(paths, abs)
+		} else {
+			paths = append(paths, arg)
+		}
+	}
+	return paths
+}
+
 func main() {
+	launchPaths := parseCLIArgs(os.Args[1:])
 	store := NewStore(appDataDir())
 	service := NewAppService(store)
+	service.SetLaunchPaths(launchPaths)
 
 	opts := application.Options{
 		Name:        "Graphite",

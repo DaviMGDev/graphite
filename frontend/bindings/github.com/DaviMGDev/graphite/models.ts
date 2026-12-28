@@ -7,6 +7,7 @@ export interface Bootstrap {
     "iconPacks": IconPackInfo[] | null;
     "fonts": FontInfo[] | null;
     "session": SessionState;
+    "launchPaths": string[] | null;
     "appVersion": string;
     "dataDir": string;
     "documentsDir": string;

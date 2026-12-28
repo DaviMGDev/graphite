@@ -14,15 +14,20 @@ import (
 // AppService is the bridge exposed to the frontend through Wails bindings.
 // All filesystem access goes through this service and Store.
 type AppService struct {
-	store  *Store
-	app    *application.App
-	window *application.WebviewWindow
+	store       *Store
+	app         *application.App
+	window      *application.WebviewWindow
+	launchPaths []string
 
 	approveClose func()
 }
 
 func NewAppService(store *Store) *AppService {
 	return &AppService{store: store}
+}
+
+func (a *AppService) SetLaunchPaths(paths []string) {
+	a.launchPaths = paths
 }
 
 func (a *AppService) attach(app *application.App, window *application.WebviewWindow) {
@@ -44,7 +49,9 @@ func (a *AppService) ApproveClose() {
 
 // GetBootstrap returns everything the frontend needs on startup.
 func (a *AppService) GetBootstrap() Bootstrap {
-	return a.store.Bootstrap()
+	b := a.store.Bootstrap()
+	b.LaunchPaths = a.launchPaths
+	return b
 }
 
 func (a *AppService) SaveSettings(settings Settings) (Settings, error) {

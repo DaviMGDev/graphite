@@ -23,6 +23,8 @@ import {
   slugifyHeading,
   type OutlineItem,
 } from "./markdown.js";
+import { attachSlashMenu, renderBlockEditor } from "./blocks.js";
+import { openCommandPalette, type PaletteItem } from "./palette.js";
 import { showConfirm, showToast } from "./overlay.js";
 import {
   isSettingsOpen,
@@ -1156,12 +1158,42 @@ async function renderPreview(force = false): Promise<void> {
 
   if (!tab.content.trim()) {
     tab.outline = [];
+    article.classList.remove("blocks-mode");
     article.innerHTML = emptyStateHtml(tab);
     hydrateIcons(article);
     if (state.sidebarPanel === "outline") renderSidebarPanels();
     return;
   }
 
+  if (state.viewMode === "preview") {
+    tab.outline = extractOutline(tab.content);
+    if (state.sidebarPanel === "outline") renderSidebarPanels();
+    await renderBlockEditor({
+      container: article,
+      source: tab.content,
+      mode: state.lastAppliedMode,
+      generation,
+      isCurrent: () => generation === previewGeneration && article.isConnected,
+      onChange: (nextSource) => {
+        const current = activeTab();
+        if (!current || current.id !== tab.id) return;
+        current.content = nextSource;
+        syncDirty(current);
+        current.outline = extractOutline(nextSource);
+        previewKey = `${current.id}\u0000${current.content}\u0000${state.lastAppliedMode}`;
+        if (dom.sourceEditor.value !== nextSource) {
+          dom.sourceEditor.value = nextSource;
+        }
+        updateStatus();
+        updateWindowTitle();
+        if (state.sidebarPanel === "outline") renderSidebarPanels();
+        scheduleSessionSave();
+      },
+    });
+    return;
+  }
+
+  article.classList.remove("blocks-mode");
   const result = renderMarkdown(tab.content);
   article.innerHTML = result.html;
   tab.outline = result.outline;
@@ -1841,6 +1873,11 @@ function buildMenuHtml(): string {
   const recents = (state.settings.recentFiles ?? []).slice(0, 5);
 
   let html = "";
+  html += menuItemHtml("palette", "Paleta de comandos…", "menu", "Ctrl+P");
+  html += menuItemHtml("view-preview", "Modo Preview (Blocos)", "preview", "Ctrl+1");
+  html += menuItemHtml("view-source", "Modo Fonte (Markdown)", "source", "Ctrl+2");
+  html += menuItemHtml("view-reading", "Modo Leitura", "reading", "Ctrl+3");
+  html += `<div class="menu-sep" role="separator"></div>`;
   html += menuItemHtml("new", "Nova aba", "new-file", "Ctrl+N");
   html += menuItemHtml("open", "Abrir…", "open", "Ctrl+O");
   html += menuItemHtml("save", "Salvar", "save", "Ctrl+S");
@@ -1963,6 +2000,22 @@ function handleMenuClick(event: MouseEvent): void {
   closeMenu(false);
   if (path) {
     void openPath(path, { fromRecent: true });
+    return;
+  }
+  if (action === "palette") {
+    openPalette();
+    return;
+  }
+  if (action === "view-preview") {
+    setViewMode("preview");
+    return;
+  }
+  if (action === "view-source") {
+    setViewMode("source");
+    return;
+  }
+  if (action === "view-reading") {
+    setViewMode("reading");
     return;
   }
   switch (action) {
@@ -2097,6 +2150,22 @@ function toggleSidebar(): void {
 }
 
 function handlePanelAction(action: string): void {
+  if (action === "palette") {
+    openPalette();
+    return;
+  }
+  if (action === "view-preview") {
+    setViewMode("preview");
+    return;
+  }
+  if (action === "view-source") {
+    setViewMode("source");
+    return;
+  }
+  if (action === "view-reading") {
+    setViewMode("reading");
+    return;
+  }
   switch (action) {
     case "new-tab":
       newTab();
@@ -2195,6 +2264,28 @@ function handleViewButtonKeydown(event: KeyboardEvent): void {
   dom.app.querySelector<HTMLButtonElement>(`.view-btn[data-view="${next}"]`)?.focus({ preventScroll: true });
 }
 
+function openPalette(): void {
+  const items: PaletteItem[] = [
+    { id: "new", label: "Nova nota", group: "Arquivo", shortcut: "Ctrl+N", action: () => newTab() },
+    { id: "open", label: "Abrir arquivo…", group: "Arquivo", shortcut: "Ctrl+O", action: () => void openFromDialog() },
+    { id: "save", label: "Salvar", group: "Arquivo", shortcut: "Ctrl+S", action: () => void saveActiveTab() },
+    { id: "save-as", label: "Salvar como…", group: "Arquivo", shortcut: "Ctrl+Shift+S", action: () => void saveActiveTab({ saveAs: true }) },
+    { id: "preview", label: "Modo Preview (Blocos)", group: "Exibir", shortcut: "Ctrl+1", action: () => setViewMode("preview") },
+    { id: "source", label: "Modo Fonte (Markdown)", group: "Exibir", shortcut: "Ctrl+2", action: () => setViewMode("source") },
+    { id: "reading", label: "Modo Leitura", group: "Exibir", shortcut: "Ctrl+3", action: () => setViewMode("reading") },
+    { id: "sidebar", label: state.sidebarOpen ? "Recolher barra lateral" : "Expandir barra lateral", group: "Exibir", shortcut: "Ctrl+\\", action: () => toggleSidebar() },
+    { id: "mode", label: "Alternar modo claro / escuro", group: "Tema", action: () => void toggleMode().catch(toastError) },
+    { id: "settings", label: "Abrir Configurações…", group: "App", shortcut: "Ctrl+,", action: () => openSettings() },
+    ...state.tabs.map((tab) => ({
+      id: `tab:${tab.id}`,
+      label: tab.title || "Sem título",
+      group: "Aba",
+      action: () => activateTab(tab.id),
+    })),
+  ];
+  openCommandPalette(items);
+}
+
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
   if (document.querySelector(".modal-backdrop")) return;
@@ -2218,6 +2309,11 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     if (state.menuOpen) closeMenu(false);
   };
 
+  if (key === "p" || (key === "k" && !event.shiftKey)) {
+    consume();
+    openPalette();
+    return;
+  }
   if (key === "s") {
     consume();
     void saveActiveTab({ saveAs: event.shiftKey });
@@ -2310,6 +2406,7 @@ function wireEvents(): void {
   dom.docTitle.addEventListener("drop", (event) => event.preventDefault());
 
   dom.sourceEditor.addEventListener("input", handleSourceInput);
+  attachSlashMenu(dom.sourceEditor);
   dom.sourceEditor.addEventListener("keydown", handleEditorTabKey);
   dom.sourceEditor.addEventListener("keyup", updateStatusPosition);
   dom.sourceEditor.addEventListener("click", updateStatusPosition);
@@ -2486,6 +2583,13 @@ async function boot(): Promise<void> {
     const restored = await restoreTabs(session);
     state.tabs = restored.tabs;
     state.activeId = restored.activeId;
+
+    const launchPaths = (data as { launchPaths?: string[] }).launchPaths ?? [];
+    for (const lp of launchPaths) {
+      if (lp && lp.trim()) {
+        await openPath(lp.trim());
+      }
+    }
 
     renderAll();
     wireEvents();

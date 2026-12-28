@@ -107,3 +107,7 @@ export function SaveSession(session: $models.SessionState): $CancellablePromise<
 export function SaveSettings(settings: $models.Settings): $CancellablePromise<$models.Settings> {
     return $Call.ByID(3784651466, settings);
 }
+
+export function SetLaunchPaths(paths: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2219465671, paths);
+}

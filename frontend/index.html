@@ -75,9 +75,22 @@
               ></button>
               <div class="hamburger-dropdown dropdown-menu" id="menu-dropdown" role="menu" aria-label="Menu do aplicativo" hidden></div>
               <div class="win-controls" aria-label="Controles da janela">
-                <button type="button" class="win-ctrl" id="btn-win-min" title="Minimizar" aria-label="Minimizar">─</button>
-                <button type="button" class="win-ctrl" id="btn-win-max" title="Maximizar / Restaurar" aria-label="Maximizar ou restaurar">▢</button>
-                <button type="button" class="win-ctrl close" id="btn-win-close" title="Fechar" aria-label="Fechar">✕</button>
+                <button type="button" class="win-ctrl" id="btn-win-min" title="Minimizar" aria-label="Minimizar">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <line x1="0" y1="5" x2="10" y2="5" />
+                  </svg>
+                </button>
+                <button type="button" class="win-ctrl" id="btn-win-max" title="Maximizar / Restaurar" aria-label="Maximizar ou restaurar">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <rect x="0.5" y="0.5" width="9" height="9" />
+                  </svg>
+                </button>
+                <button type="button" class="win-ctrl close" id="btn-win-close" title="Fechar" aria-label="Fechar">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <line x1="0" y1="0" x2="10" y2="10" />
+                    <line x1="10" y1="0" x2="0" y2="10" />
+                  </svg>
+                </button>
               </div>
             </div>
           </header>

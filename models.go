@@ -97,6 +97,7 @@ type Bootstrap struct {
 	IconPacks    []IconPackInfo `json:"iconPacks"`
 	Fonts        []FontInfo     `json:"fonts"`
 	Session      SessionState   `json:"session"`
+	LaunchPaths  []string       `json:"launchPaths"`
 	AppVersion   string         `json:"appVersion"`
 	DataDir      string         `json:"dataDir"`
 	DocumentsDir string         `json:"documentsDir"`

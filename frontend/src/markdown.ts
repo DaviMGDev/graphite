@@ -238,7 +238,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const info = token.info ? token.info.trim() : "";
   const lang = info.split(/\s+/g)[0].toLowerCase();
   if (lang === "mermaid") {
-    return `<div class="mermaid-block" data-mermaid="${escapeHtml(token.content)}"><div class="mermaid-placeholder">Renderizando diagrama Mermaid…</div></div>\n`;
+    return `<div class="mermaid-block"><pre class="mermaid-src">${escapeHtml(token.content)}</pre></div>\n`;
   }
   return defaultFence(tokens, idx, options, env, self);
 };
@@ -246,6 +246,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
 function sanitizeGeneratedHtml(html: string): string {
   return DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
+    ALLOW_DATA_ATTR: true,
     ADD_ATTR: ["disabled", "checked"],
     FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "link", "meta"],
   });
@@ -299,6 +300,12 @@ function ensureMermaid(mode: "light" | "dark"): void {
     startOnLoad: false,
     securityLevel: "strict",
     theme,
+    themeVariables: {
+      primaryTextColor: mode === "dark" ? "#ECECEC" : "#1C1C1C",
+      textColor: mode === "dark" ? "#ECECEC" : "#1C1C1C",
+      nodeTextColor: mode === "dark" ? "#ECECEC" : "#1C1C1C",
+      lineColor: mode === "dark" ? "#A0A0A0" : "#333333",
+    },
     suppressErrorRendering: true,
     fontFamily: '"Inter", "Segoe UI", sans-serif',
     flowchart: { htmlLabels: false, useMaxWidth: true },
@@ -327,16 +334,16 @@ export async function renderMermaidIn(
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
     if (!isCurrent()) return;
-    const code = block.dataset.mermaid ?? "";
+    const code = block.dataset.mermaid || block.querySelector(".mermaid-src")?.textContent || "";
     const id = `mermaid-${generation}-${i}`;
     block.setAttribute("data-state", "rendering");
     try {
       const result = await mermaid.render(id, code);
       if (!isCurrent()) return;
       const clean = DOMPurify.sanitize(result.svg, {
-        USE_PROFILES: { svg: true, svgFilters: true },
-        ADD_TAGS: ["style"],
-        ADD_ATTR: ["xmlns", "xmlns:xlink"],
+        USE_PROFILES: { html: true, svg: true, svgFilters: true },
+        ADD_TAGS: ["style", "foreignObject"],
+        ADD_ATTR: ["xmlns", "xmlns:xlink", "dominant-baseline", "text-anchor"],
       });
       block.innerHTML = clean;
       block.setAttribute("data-state", "ready");
