@@ -193,18 +193,17 @@ function taskListRule(state: any): void {
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token.type !== "inline" || !token.children || token.children.length === 0) continue;
-    const prev = tokens[i - 2];
-    const prevPrev = tokens[i - 3];
+    const prev = tokens[i - 1];
+    const prevPrev = tokens[i - 2];
     if (!prev || prev.type !== "paragraph_open" || !prevPrev || prevPrev.type !== "list_item_open") continue;
     const first = token.children[0];
     if (!first || first.type !== "text") continue;
-    const match = /^\[([ xX])\]\s+/.exec(first.content);
+    const match = /^\[([ xX])\](?:\s+|$)/.exec(first.content);
     if (!match) continue;
     first.content = first.content.slice(match[0].length);
     const box = new state.Token("task_checkbox", "", 0);
     box.meta = { checked: match[1].toLowerCase() === "x" };
     token.children.unshift(box);
-    // Mark the list item for styling.
     prevPrev.attrJoin("class", "task-item");
   }
 }
@@ -262,9 +261,69 @@ interface ParsedDoc {
   outline: OutlineItem[];
 }
 
+export interface FrontmatterEntry {
+  key: string;
+  values: string[];
+}
+
+export function parseFrontmatter(source: string): { raw: string; entries: FrontmatterEntry[]; body: string } | null {
+  const normalized = source.replace(/\r\n/g, "\n");
+  const match = /^---\n([\s\S]*?)(\n)?---(?:\n|$)/.exec(normalized);
+  if (!match) return null;
+  const raw = match[0].replace(/\n$/, "");
+  const yaml = match[1] ?? "";
+  const body = normalized.slice(match[0].length);
+  const entries: FrontmatterEntry[] = [];
+  let current: FrontmatterEntry | null = null;
+  for (const line of yaml.split("\n")) {
+    const kv = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(line);
+    if (kv) {
+      const key = kv[1];
+      const val = kv[2].trim();
+      if (val.startsWith("[") && val.endsWith("]")) {
+        const inner = val.slice(1, -1).trim();
+        current = {
+          key,
+          values: inner ? inner.split(",").map((v) => v.trim().replace(/^["']|["']$/g, "")).filter(Boolean) : [],
+        };
+      } else if (val === "") {
+        current = { key, values: [] };
+      } else {
+        current = { key, values: [val.replace(/^["']|["']$/g, "")] };
+      }
+      entries.push(current);
+    } else if (current && /^\s*-\s+(.*)$/.test(line)) {
+      const item = /^\s*-\s+(.*)$/.exec(line)![1].trim().replace(/^["']|["']$/g, "");
+      if (item) current.values.push(item);
+    }
+  }
+  return { raw, entries, body };
+}
+
+export function renderFrontmatterCardHtml(entries: FrontmatterEntry[]): string {
+  const rows =
+    entries.length === 0
+      ? `<div class="fm-empty">Sem propriedades</div>`
+      : entries
+          .map((e) => {
+            const valHtml =
+              e.values.length > 1
+                ? e.values.map((v) => `<span class="fm-chip">${escapeHtml(v)}</span>`).join("")
+                : `<span class="fm-text">${escapeHtml(e.values[0] ?? "")}</span>`;
+            return `<div class="fm-key">${escapeHtml(e.key)}</div><div class="fm-val">${valHtml}</div>`;
+          })
+          .join("");
+  return `<div class="fm-card" data-fm="true">
+    <div class="fm-header"><span>Propriedades</span></div>
+    <div class="fm-body">${rows}</div>
+  </div>`;
+}
+
 function parseWithOutline(source: string): ParsedDoc {
+  const fm = parseFrontmatter(source);
+  const body = fm ? fm.body : source;
   const env: Record<string, unknown> = {};
-  const tokens = md.parse(source, env) as any[];
+  const tokens = md.parse(body, env) as any[];
   const outline: OutlineItem[] = [];
   const used = new Map<string, number>();
   for (let i = 0; i < tokens.length; i++) {
@@ -287,9 +346,11 @@ export function extractOutline(source: string): OutlineItem[] {
 }
 
 export function renderMarkdown(source: string): RenderResult {
+  const fm = parseFrontmatter(source);
   const { tokens, env, outline } = parseWithOutline(source);
   const raw = md.renderer.render(tokens, md.options, env);
-  return { html: sanitizeGeneratedHtml(raw), outline };
+  const fmHtml = fm ? renderFrontmatterCardHtml(fm.entries) : "";
+  return { html: fmHtml + sanitizeGeneratedHtml(raw), outline };
 }
 
 // ---------- Mermaid ----------

@@ -4314,3 +4314,373 @@ kbd {
   grid-row: 2;
   margin-left: 14px;
 }
+
+/* ==========================================================================
+   V3 Polish: Aligned Neobrutalist Tabs, Zero-HScroll Menu, Crisp Custom
+   Checkboxes, Clean Obsidian Tables (no outer border/dock), Wider Gutter
+   with Delete, Marquee Box, and YAML Frontmatter Properties Card
+   ========================================================================== */
+
+:root {
+  --left-sidebar-w: 240px;
+  --right-sidebar-w: 224px;
+  --shell-pad: 8px;
+  --pane-gap: 8px;
+}
+
+.titlebar {
+  height: 42px;
+  min-height: 42px;
+}
+
+.titlebar-left {
+  width: calc(var(--left-sidebar-w) + var(--shell-pad) + var(--pane-gap));
+  padding: 0 8px;
+  justify-content: flex-start;
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+  flex: none;
+}
+
+.app-shell.sidebar-hidden .titlebar-left,
+.app-shell[data-view="reading"] .titlebar-left {
+  width: 48px;
+}
+
+.titlebar-tabs {
+  align-items: center;
+  padding: 0 6px 0 0;
+}
+
+.tab-strip {
+  flex: 0 1 auto;
+  align-items: center;
+  padding: 2px 4px 4px 0;
+  gap: 5px;
+}
+
+.top-tab {
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  padding: 0 6px 0 10px;
+}
+
+.top-tab.active {
+  background: var(--bg-editor);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+}
+
+.tab-add-btn {
+  margin-bottom: 2px;
+}
+
+/* Balanced app-body using margins instead of gap */
+.app-body {
+  padding: 4px var(--shell-pad) 0 var(--shell-pad);
+  gap: 0 !important;
+}
+
+.sidebar-left {
+  width: var(--left-sidebar-w);
+  min-width: var(--left-sidebar-w);
+  margin-right: var(--pane-gap);
+}
+
+.sidebar-right {
+  width: var(--right-sidebar-w);
+  min-width: var(--right-sidebar-w);
+  margin-left: var(--pane-gap);
+}
+
+.sidebar.collapsed,
+.app-shell.sidebar-hidden .sidebar-left {
+  margin: 0 !important;
+}
+
+/* Non-truncating, zero horizontal scrollbar hamburger menu */
+.hamburger-dropdown,
+.dropdown-menu {
+  width: max-content !important;
+  min-width: 280px;
+  max-width: min(440px, calc(100vw - 160px));
+  overflow-x: hidden !important;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.dropdown-menu .menu-item {
+  white-space: nowrap;
+}
+
+.dropdown-menu .menu-item:not(.menu-recent) .menu-label {
+  flex: 1 0 auto;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+.dropdown-menu .menu-shortcut {
+  flex: none;
+  white-space: nowrap !important;
+  margin-left: 16px;
+}
+
+.dropdown-menu .menu-recent-label {
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden !important;
+}
+
+.dropdown-menu .menu-recent-name,
+.dropdown-menu .menu-recent-dir {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Custom crisp Neobrutalist checkboxes (zero stray bullet dot) */
+.markdown-body li.task-item {
+  list-style: none !important;
+}
+
+.markdown-body li.task-item::marker {
+  content: none !important;
+}
+
+.markdown-body ul:has(> li.task-item):not(:has(> li:not(.task-item))) {
+  list-style: none !important;
+  padding-left: 0.25em !important;
+}
+
+.markdown-body .task-checkbox {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline-grid !important;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg-input);
+  vertical-align: -3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.markdown-body .task-checkbox:checked {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+}
+
+.markdown-body .task-checkbox:checked::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid var(--bg-editor);
+  border-bottom: 2px solid var(--bg-editor);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.app-shell[data-view="reading"] .task-checkbox {
+  pointer-events: none;
+  cursor: default;
+}
+
+/* Wider left gutter for +, drag handle, and delete button */
+.editor-container {
+  padding-left: 72px;
+  padding-right: 48px;
+}
+
+.block-gutter {
+  left: -66px;
+  padding-right: 10px;
+  gap: 1px;
+}
+
+.block-delete-btn {
+  width: 18px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.block-delete-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* Marquee block selection */
+.md-block.block-selected {
+  background: var(--accent-soft) !important;
+  border-color: var(--border-strong) !important;
+}
+
+.marquee-box {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px solid var(--border-strong);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  border-radius: 2px;
+  z-index: 50;
+}
+
+/* Clean Obsidian Table (NO outer border wrapping empty handle tracks, NO dock) */
+.markdown-body table.obsidian-table,
+table.obsidian-table {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  width: 100%;
+}
+
+.obsidian-table th[data-c],
+.obsidian-table td[data-c] {
+  border: none !important;
+  border-right: 1.5px solid var(--border) !important;
+  border-bottom: 1.5px solid var(--border) !important;
+  padding: 8px 12px;
+  min-width: 80px;
+  outline: none;
+}
+
+.obsidian-table th[data-c] {
+  border-top: 2px solid var(--border-strong) !important;
+  background: var(--bg-hover);
+  font-weight: 700;
+}
+
+.obsidian-table tr > th[data-c]:nth-child(2),
+.obsidian-table tr > td[data-c]:nth-child(2) {
+  border-left: 2px solid var(--border-strong) !important;
+}
+
+.obsidian-table tr > th[data-c]:last-child,
+.obsidian-table tr > td[data-c]:last-child {
+  border-right: 2px solid var(--border-strong) !important;
+}
+
+.obsidian-table tbody tr:last-child > td[data-c] {
+  border-bottom: 2px solid var(--border-strong) !important;
+}
+
+.obsidian-table.is-rect-selecting {
+  user-select: none !important;
+}
+
+.table-drop-target-row td[data-c] {
+  box-shadow: inset 0 -2.5px 0 var(--text-primary);
+}
+
+.table-drop-target-col {
+  box-shadow: inset -2.5px 0 0 var(--text-primary);
+}
+
+.table-edge-col {
+  margin-top: 10px;
+}
+
+.table-edge-row {
+  margin-left: 16px;
+}
+
+/* YAML Frontmatter Properties Card */
+.fm-card {
+  margin: 0 0 14px 0;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.fm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  border-bottom: 1.5px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.fm-toggle-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.fm-card.collapsed .fm-header {
+  border-bottom: none;
+}
+
+.fm-card.collapsed .fm-body {
+  display: none;
+}
+
+.fm-body {
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+
+.fm-key {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  align-self: start;
+  padding-top: 2px;
+}
+
+.fm-val {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fm-chip {
+  padding: 1px 8px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg-active);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+.fm-text {
+  color: var(--text-primary);
+}
+
+.fm-empty {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 12px;
+}

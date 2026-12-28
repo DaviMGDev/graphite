@@ -1905,7 +1905,7 @@ function buildMenuHtml(): string {
     for (const path of recents) {
       html += `<button type="button" class="menu-item menu-recent" role="menuitem" tabindex="-1" data-menu-path="${escapeHtml(path)}" title="${escapeHtml(path)}">
         <span class="menu-icon" data-icon="file-text"></span>
-        <span class="menu-label menu-recent-label"><span class="menu-recent-name">${escapeHtml(basename(path))}</span><span class="menu-recent-dir">${escapeHtml(dirname(path))}</span></span>
+        <span class="menu-label menu-recent-label"><span class="menu-recent-name">${escapeHtml(basename(path))}</span><span class="menu-recent-dir">${escapeHtml(formatDisplayDir(path))}</span></span>
       </button>`;
     }
   }
@@ -2421,7 +2421,7 @@ function wireEvents(): void {
   });
   document.getElementById("headerbar")?.addEventListener("dblclick", (event) => {
     const target = event.target as HTMLElement | null;
-    if (target?.closest("button, .dropdown-menu, .hamburger-dropdown")) return;
+    if (target?.closest("button, .top-tab, .dropdown-menu, .hamburger-dropdown")) return;
     void WailsWindow.ToggleMaximise().catch(() => undefined);
   });
 

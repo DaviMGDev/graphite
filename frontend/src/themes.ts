@@ -166,8 +166,7 @@ const GRAPHITE_CSS = `
   padding: .5em 1em;
 }
 .markdown-body pre,
-.markdown-body table,
-.markdown-body .md-table,
+.markdown-body table:not(.obsidian-table),
 .markdown-body .mermaid-block {
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-sm);

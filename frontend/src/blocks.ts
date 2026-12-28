@@ -1,4 +1,4 @@
-import { renderMarkdown, renderMermaidIn } from "./markdown.js";
+import { parseFrontmatter, renderFrontmatterCardHtml, renderMarkdown, renderMermaidIn } from "./markdown.js";
 
 export interface BlockItem {
   id: string;
@@ -67,9 +67,9 @@ function nextBlockId(): string {
   return `blk-${blockSeq}`;
 }
 
-function classifyBlock(raw: string): BlockItem["type"] {
+function classifyBlock(raw: string, isFirst = false): BlockItem["type"] {
   const t = raw.trim();
-  if (/^---\r?\n[\s\S]*\r?\n---$/.test(t)) return "frontmatter";
+  if (isFirst && /^---\n[\s\S]*?(\n)?---$/.test(t)) return "frontmatter";
   if (/^```mermaid\b/i.test(t)) return "mermaid";
   if (/^```/.test(t) || /^~~~/.test(t)) return "code";
   if (/^\$\$/.test(t)) return "math";
@@ -77,15 +77,28 @@ function classifyBlock(raw: string): BlockItem["type"] {
   if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) return "hr";
   if (/^\|.*\|\r?\n\|[\s:|-]+\|/.test(t)) return "table";
   if (/^>/.test(t)) return "blockquote";
-  if (/^(\s*[-*+]|\s*\d+\.)\s/.test(t)) return "list";
+  if (/^(\s*[-*+]|\s*\d+[.)])\s/.test(t)) return "list";
   return "paragraph";
+}
+
+function isTableHeaderPair(lines: string[], idx: number): boolean {
+  if (idx + 1 >= lines.length) return false;
+  return /^\|.*\|\s*$/.test(lines[idx].trim()) && /^\|[\s:|-]+\|\s*$/.test(lines[idx + 1].trim());
 }
 
 export function splitMarkdownBlocks(source: string): BlockItem[] {
   const normalized = source.replace(/\r\n/g, "\n");
   if (!normalized.trim()) return [];
-  const lines = normalized.split("\n");
-  const blocks: string[] = [];
+  const blocks: { raw: string; isFirst: boolean }[] = [];
+  let rest = normalized;
+
+  const fm = parseFrontmatter(normalized);
+  if (fm) {
+    blocks.push({ raw: fm.raw, isFirst: true });
+    rest = fm.body;
+  }
+
+  const lines = rest.split("\n");
   let current: string[] = [];
   let inFence = false;
   let fenceMarker = "";
@@ -94,27 +107,12 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
   const flush = (): void => {
     if (current.length > 0) {
       const joined = current.join("\n").replace(/^\n+|\n+$/g, "");
-      if (joined.trim().length > 0) blocks.push(joined);
+      if (joined.trim().length > 0) blocks.push({ raw: joined, isFirst: false });
       current = [];
     }
   };
 
-  let i = 0;
-  if (lines[0] === "---") {
-    let end = -1;
-    for (let j = 1; j < lines.length; j++) {
-      if (lines[j] === "---") {
-        end = j;
-        break;
-      }
-    }
-    if (end > 0) {
-      blocks.push(lines.slice(0, end + 1).join("\n"));
-      i = end + 1;
-    }
-  }
-
-  for (; i < lines.length; i++) {
+  for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
 
@@ -134,7 +132,6 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
         continue;
       }
     }
-
     if (inFence) {
       current.push(line);
       continue;
@@ -144,7 +141,7 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
       if (!inMath) {
         if (trimmed.length > 2 && trimmed.endsWith("$$")) {
           flush();
-          blocks.push(line);
+          blocks.push({ raw: line, isFirst: false });
           continue;
         }
         flush();
@@ -157,7 +154,6 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
       flush();
       continue;
     }
-
     if (inMath) {
       current.push(line);
       continue;
@@ -168,11 +164,35 @@ export function splitMarkdownBlocks(source: string): BlockItem[] {
       continue;
     }
 
+    // Auto-split headings, HRs, and tables even without blank lines
+    if (/^#{1,6}\s/.test(trimmed) || /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      flush();
+      blocks.push({ raw: line, isFirst: false });
+      continue;
+    }
+
+    if (isTableHeaderPair(lines, i)) {
+      flush();
+      current.push(lines[i], lines[i + 1]);
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        current.push(lines[i]);
+        i += 1;
+      }
+      i -= 1;
+      flush();
+      continue;
+    }
+
     current.push(line);
   }
   flush();
 
-  return blocks.map((raw) => ({ id: nextBlockId(), raw, type: classifyBlock(raw) }));
+  return blocks.map((b, idx) => ({
+    id: nextBlockId(),
+    raw: b.raw,
+    type: classifyBlock(b.raw, idx === 0 && b.isFirst),
+  }));
 }
 
 export function joinMarkdownBlocks(blocks: BlockItem[]): string {
@@ -219,10 +239,14 @@ function parseMarkdownTable(raw: string): ParsedTable | null {
   return { headers, aligns, rows };
 }
 
+function sanitizeCellForMd(cell: string): string {
+  return cell.replace(/\r?\n/g, "<br>").replace(/\|/g, "\\|");
+}
+
 function serializeMarkdownTable(t: ParsedTable): string {
   const alignCell = (a: "left" | "center" | "right"): string =>
     a === "center" ? ":---:" : a === "right" ? "---:" : "---";
-  const fmt = (cells: string[]): string => `| ${cells.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
+  const fmt = (cells: string[]): string => `| ${cells.map(sanitizeCellForMd).join(" | ")} |`;
   return [fmt(t.headers), fmt(t.aligns.map(alignCell)), ...t.rows.map(fmt)].join("\n");
 }
 
@@ -230,6 +254,10 @@ function serializeMarkdownTable(t: ParsedTable): string {
 
 let activeSlashEl: HTMLElement | null = null;
 let activeSlashCleanup: (() => void) | null = null;
+
+export function isSlashMenuOpen(): boolean {
+  return activeSlashEl !== null;
+}
 
 export function closeSlashMenu(): void {
   if (activeSlashCleanup) {
@@ -242,7 +270,7 @@ export function closeSlashMenu(): void {
   }
 }
 
-export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: () => void): () => void {
+export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: SlashCommand) => void): () => void {
   let selectedIdx = 0;
   let queryStart = -1;
   let filtered: SlashCommand[] = [];
@@ -300,7 +328,7 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: () => 
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     queryStart = -1;
     closeSlashMenu();
-    onInsert?.();
+    onInsert?.(cmd);
   };
 
   const onInput = (): void => {
@@ -346,7 +374,7 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: () => 
   const onBlur = (): void => {
     window.setTimeout(() => {
       if (document.activeElement !== textarea) closeSlashMenu();
-    }, 120);
+    }, 80);
   };
 
   textarea.addEventListener("input", onInput);
@@ -358,6 +386,44 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: () => 
     textarea.removeEventListener("keydown", onKeydown);
     textarea.removeEventListener("blur", onBlur);
   };
+}
+
+// ---------- Table Context Menu (portaled to body) ----------
+
+let activeCtxMenu: HTMLElement | null = null;
+function closeContextMenu(): void {
+  if (activeCtxMenu) {
+    activeCtxMenu.remove();
+    activeCtxMenu = null;
+  }
+}
+
+function showContextMenu(x: number, y: number, items: { label: string; action: () => void; disabled?: boolean }[]): void {
+  closeContextMenu();
+  const menu = document.createElement("div");
+  menu.className = "dropdown-menu table-ctx-menu";
+  menu.style.position = "fixed";
+  menu.style.zIndex = "400";
+  menu.style.minWidth = "210px";
+  menu.style.width = "max-content";
+  for (const item of items) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "menu-item";
+    btn.disabled = Boolean(item.disabled);
+    btn.textContent = item.label;
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      closeContextMenu();
+      item.action();
+    });
+    menu.appendChild(btn);
+  }
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(window.innerWidth - rect.width - 8, Math.max(8, x))}px`;
+  menu.style.top = `${Math.min(window.innerHeight - rect.height - 8, Math.max(8, y))}px`;
+  activeCtxMenu = menu;
 }
 
 // ---------- Interactive Block Editor ----------
@@ -376,32 +442,54 @@ function autoResize(el: HTMLTextAreaElement): void {
   el.style.height = `${Math.max(22, el.scrollHeight)}px`;
 }
 
+let blockEditorAbort: AbortController | null = null;
+
 export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void> {
   const { container, source, mode, generation, isCurrent, onChange } = opts;
+
+  if (blockEditorAbort) blockEditorAbort.abort();
+  blockEditorAbort = new AbortController();
+  const signal = blockEditorAbort.signal;
+
+  closeContextMenu();
+  closeSlashMenu();
+
   const blocks = splitMarkdownBlocks(source);
   if (blocks.length === 0) {
     blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
   }
 
   let dragIndex = -1;
+  let suppressNextClick = false;
+  const selectedBlockIds = new Set<string>();
+
   container.innerHTML = "";
   container.classList.add("blocks-mode");
+
+  const editorArea = container.closest<HTMLElement>(".editor-area") ?? container;
 
   const commit = (): void => {
     onChange(joinMarkdownBlocks(blocks));
   };
 
-  const renderAll = (focusIndex = -1): void => {
+  const clearBlockSelection = (): void => {
+    selectedBlockIds.clear();
+    container.querySelectorAll(".md-block.block-selected").forEach((el) => el.classList.remove("block-selected"));
+  };
+
+  const renderAll = (focusIndex = -1, cursorPos?: number): void => {
     closeSlashMenu();
+    closeContextMenu();
     container.innerHTML = "";
 
     blocks.forEach((block, idx) => {
       const wrap = document.createElement("div");
-      wrap.className = `md-block${block.type === "table" ? " table-block" : ""}`;
+      wrap.className = `md-block${block.type === "table" ? " table-block" : ""}${selectedBlockIds.has(block.id) ? " block-selected" : ""}`;
       wrap.dataset.blockIndex = String(idx);
-      wrap.draggable = block.type !== "table";
+      wrap.dataset.blockId = block.id;
+      wrap.draggable = false;
 
-      // Left gutter: + insert below & drag handle
+      // Left gutter: + insert below, drag handle, delete block
       const gutter = document.createElement("div");
       gutter.className = "block-gutter";
       gutter.contentEditable = "false";
@@ -411,21 +499,42 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       addBtn.className = "block-add-after-btn";
       addBtn.title = "Inserir bloco abaixo (use / para comandos)";
       addBtn.textContent = "+";
-      addBtn.addEventListener("click", (e) => {
+      addBtn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
         e.stopPropagation();
         blocks.splice(idx + 1, 0, { id: nextBlockId(), raw: "", type: "paragraph" });
-        renderAll(idx + 1);
+        renderAll(idx + 1, 0);
       });
 
       const handle = document.createElement("span");
       handle.className = "drag-handle";
       handle.title = "Arrastar para reordenar";
       handle.textContent = "⋮⋮";
+      handle.addEventListener("mousedown", () => {
+        wrap.draggable = true;
+      });
 
-      gutter.append(addBtn, handle);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "block-delete-btn";
+      delBtn.title = "Excluir bloco";
+      delBtn.textContent = "×";
+      delBtn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (blocks.length <= 1) {
+          blocks[0] = { id: nextBlockId(), raw: "", type: "paragraph" };
+        } else {
+          blocks.splice(idx, 1);
+        }
+        commit();
+        renderAll();
+      });
+
+      gutter.append(addBtn, handle, delBtn);
       wrap.appendChild(gutter);
 
-      // Drag & drop reorder
+      // Drag & drop reorder (only initiated via .drag-handle)
       wrap.addEventListener("dragstart", (e) => {
         dragIndex = idx;
         wrap.classList.add("dragging");
@@ -433,6 +542,7 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       });
       wrap.addEventListener("dragend", () => {
         dragIndex = -1;
+        wrap.draggable = false;
         container.querySelectorAll(".md-block").forEach((el) => el.classList.remove("dragging", "drag-over"));
       });
       wrap.addEventListener("dragover", (e) => {
@@ -452,9 +562,10 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         renderAll();
       });
 
-      const openRawEdit = (): void => {
+      const openRawEdit = (initialCursor?: number): void => {
         if (block.type === "table") return; // Tables are ALWAYS rendered in Preview mode.
         if (wrap.classList.contains("editing")) return;
+        clearBlockSelection();
         wrap.classList.add("editing");
         wrap.draggable = false;
         const ta = document.createElement("textarea");
@@ -467,45 +578,274 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         prevContent?.replaceWith(ta);
         autoResize(ta);
         ta.focus();
-        ta.setSelectionRange(ta.value.length, ta.value.length);
+        const pos = initialCursor !== undefined ? Math.min(ta.value.length, Math.max(0, initialCursor)) : ta.value.length;
+        ta.setSelectionRange(pos, pos);
 
-        const cleanupSlash = attachSlashMenu(ta, () => autoResize(ta));
+        let closed = false;
+        const cleanupSlash = attachSlashMenu(ta, (cmd) => {
+          autoResize(ta);
+          if (cmd.id === "table") {
+            closed = true;
+            cleanupSlash();
+            const split = splitMarkdownBlocks(ta.value);
+            blocks.splice(idx, 1, ...split);
+            commit();
+            renderAll();
+          }
+        });
 
         ta.addEventListener("input", () => {
           block.raw = ta.value;
-          block.type = classifyBlock(ta.value);
+          block.type = classifyBlock(ta.value, idx === 0);
           autoResize(ta);
         });
+
         ta.addEventListener("keydown", (e) => {
+          if (isSlashMenuOpen()) return;
+
           if (e.key === "Escape") {
             e.preventDefault();
             ta.blur();
+            return;
+          }
+
+          // Smart Backspace at start of empty block
+          if (e.key === "Backspace" && ta.selectionStart === 0 && ta.selectionEnd === 0 && ta.value === "" && blocks.length > 1) {
+            e.preventDefault();
+            closed = true;
+            cleanupSlash();
+            const prevIdx = Math.max(0, idx - 1);
+            const prevLen = blocks[prevIdx].raw.length;
+            blocks.splice(idx, 1);
+            commit();
+            renderAll(prevIdx, prevLen);
+            return;
+          }
+
+          // Smart Enter continuity
+          if (e.key === "Enter" && !e.shiftKey) {
+            const val = ta.value;
+            const start = ta.selectionStart;
+            const end = ta.selectionEnd;
+
+            // Code & math blocks keep newlines (Ctrl+Enter exits)
+            if (block.type === "code" || block.type === "mermaid" || block.type === "math") {
+              if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                ta.blur();
+              }
+              return;
+            }
+
+            // Find current line
+            const lineStart = val.lastIndexOf("\n", start - 1) + 1;
+            const lineEndIdx = val.indexOf("\n", start);
+            const lineEnd = lineEndIdx < 0 ? val.length : lineEndIdx;
+            const currentLine = val.slice(lineStart, lineEnd);
+
+            // Checklists: - [ ] / - [x]
+            const todoMatch = /^(\s*)([-*+])\s+\[([ xX])\](\s*)(.*)$/.exec(currentLine);
+            if (todoMatch) {
+              e.preventDefault();
+              if (!todoMatch[5].trim()) {
+                // Double-Enter exit
+                const before = val.slice(0, lineStart).replace(/\n$/, "");
+                const after = val.slice(lineEnd).replace(/^\n/, "");
+                closed = true;
+                cleanupSlash();
+                if (!before && !after) {
+                  block.raw = "";
+                  block.type = "paragraph";
+                  renderAll(idx, 0);
+                } else {
+                  block.raw = before;
+                  block.type = classifyBlock(before, idx === 0);
+                  blocks.splice(idx + 1, 0, { id: nextBlockId(), raw: after, type: after ? classifyBlock(after) : "paragraph" });
+                  commit();
+                  renderAll(idx + 1, 0);
+                }
+              } else {
+                const insert = `\n${todoMatch[1]}${todoMatch[2]} [ ] `;
+                ta.value = val.slice(0, start) + insert + val.slice(end);
+                ta.setSelectionRange(start + insert.length, start + insert.length);
+                block.raw = ta.value;
+                autoResize(ta);
+              }
+              return;
+            }
+
+            // Bullet lists
+            const ulMatch = /^(\s*)([-*+])\s+(.*)$/.exec(currentLine);
+            if (ulMatch) {
+              e.preventDefault();
+              if (!ulMatch[3].trim()) {
+                const before = val.slice(0, lineStart).replace(/\n$/, "");
+                const after = val.slice(lineEnd).replace(/^\n/, "");
+                closed = true;
+                cleanupSlash();
+                if (!before && !after) {
+                  block.raw = "";
+                  block.type = "paragraph";
+                  renderAll(idx, 0);
+                } else {
+                  block.raw = before;
+                  block.type = classifyBlock(before, idx === 0);
+                  blocks.splice(idx + 1, 0, { id: nextBlockId(), raw: after, type: after ? classifyBlock(after) : "paragraph" });
+                  commit();
+                  renderAll(idx + 1, 0);
+                }
+              } else {
+                const insert = `\n${ulMatch[1]}${ulMatch[2]} `;
+                ta.value = val.slice(0, start) + insert + val.slice(end);
+                ta.setSelectionRange(start + insert.length, start + insert.length);
+                block.raw = ta.value;
+                autoResize(ta);
+              }
+              return;
+            }
+
+            // Ordered lists
+            const olMatch = /^(\s*)(\d+)([.)])\s+(.*)$/.exec(currentLine);
+            if (olMatch) {
+              e.preventDefault();
+              if (!olMatch[4].trim()) {
+                const before = val.slice(0, lineStart).replace(/\n$/, "");
+                const after = val.slice(lineEnd).replace(/^\n/, "");
+                closed = true;
+                cleanupSlash();
+                if (!before && !after) {
+                  block.raw = "";
+                  block.type = "paragraph";
+                  renderAll(idx, 0);
+                } else {
+                  block.raw = before;
+                  block.type = classifyBlock(before, idx === 0);
+                  blocks.splice(idx + 1, 0, { id: nextBlockId(), raw: after, type: after ? classifyBlock(after) : "paragraph" });
+                  commit();
+                  renderAll(idx + 1, 0);
+                }
+              } else {
+                const nextNum = Number(olMatch[2]) + 1;
+                const insert = `\n${olMatch[1]}${nextNum}${olMatch[3]} `;
+                ta.value = val.slice(0, start) + insert + val.slice(end);
+                ta.setSelectionRange(start + insert.length, start + insert.length);
+                block.raw = ta.value;
+                autoResize(ta);
+              }
+              return;
+            }
+
+            // Blockquotes / callouts
+            const qMatch = /^(\s*>+\s?)(.*)$/.exec(currentLine);
+            if (qMatch) {
+              e.preventDefault();
+              if (!qMatch[2].trim()) {
+                const before = val.slice(0, lineStart).replace(/\n$/, "");
+                const after = val.slice(lineEnd).replace(/^\n/, "");
+                closed = true;
+                cleanupSlash();
+                block.raw = before;
+                blocks.splice(idx + 1, 0, { id: nextBlockId(), raw: after, type: after ? classifyBlock(after) : "paragraph" });
+                commit();
+                renderAll(idx + 1, 0);
+              } else {
+                const insert = `\n${qMatch[1].trimEnd()} `;
+                ta.value = val.slice(0, start) + insert + val.slice(end);
+                ta.setSelectionRange(start + insert.length, start + insert.length);
+                block.raw = ta.value;
+                autoResize(ta);
+              }
+              return;
+            }
+
+            // Standard paragraph / heading / empty block: split into new block
+            e.preventDefault();
+            closed = true;
+            cleanupSlash();
+            const before = val.slice(0, start);
+            const after = val.slice(end);
+            block.raw = before;
+            block.type = classifyBlock(before, idx === 0);
+            blocks.splice(idx + 1, 0, {
+              id: nextBlockId(),
+              raw: after,
+              type: after.trim() ? classifyBlock(after) : "paragraph",
+            });
+            commit();
+            renderAll(idx + 1, 0);
           }
         });
+
         ta.addEventListener("blur", () => {
+          if (closed) return;
+          closed = true;
           cleanupSlash();
-          window.setTimeout(() => {
-            if (block.raw.trim() === "" && blocks.length > 1) {
-              blocks.splice(idx, 1);
-            }
-            commit();
-            renderAll();
-          }, 140);
+          const split = splitMarkdownBlocks(block.raw);
+          if (split.length > 1) {
+            blocks.splice(idx, 1, ...split);
+          } else if (block.raw.trim() === "" && blocks.length > 1) {
+            blocks.splice(idx, 1);
+          }
+          commit();
+          renderAll();
         });
       };
+
+      // Collapsible YAML Frontmatter Card (strictly index 0)
+      if (idx === 0 && block.type === "frontmatter") {
+        const fm = parseFrontmatter(block.raw);
+        if (fm) {
+          const body = document.createElement("div");
+          body.className = "block-body fm-block-wrap";
+          body.innerHTML = renderFrontmatterCardHtml(fm.entries);
+          const card = body.querySelector(".fm-card");
+          const header = body.querySelector(".fm-header");
+          if (card && header) {
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "fm-toggle-btn";
+            toggle.textContent = "Ocultar";
+            toggle.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const collapsed = card.classList.toggle("collapsed");
+              toggle.textContent = collapsed ? "Mostrar" : "Ocultar";
+            });
+            header.appendChild(toggle);
+          }
+          body.addEventListener("click", (e) => {
+            if ((e.target as HTMLElement).closest(".fm-toggle-btn")) return;
+            openRawEdit();
+          });
+          wrap.appendChild(body);
+          container.appendChild(wrap);
+          return;
+        }
+      }
 
       // Obsidian-style Interactive Table Block (ALWAYS rendered as table in Preview)
       if (block.type === "table") {
         const parsed = parseMarkdownTable(block.raw);
         if (parsed) {
-          wrap.appendChild(createObsidianTable(parsed, (updated) => {
-            block.raw = serializeMarkdownTable(updated);
-            commit();
-          }, () => {
-            block.raw = serializeMarkdownTable(parsed);
-            commit();
-            renderAll();
-          }));
+          wrap.appendChild(
+            createObsidianTable(
+              parsed,
+              (updated) => {
+                block.raw = serializeMarkdownTable(updated);
+                commit();
+              },
+              () => {
+                block.raw = serializeMarkdownTable(parsed);
+                commit();
+                renderAll();
+              },
+              () => {
+                if (blocks.length <= 1) blocks[0] = { id: nextBlockId(), raw: "", type: "paragraph" };
+                else blocks.splice(idx, 1);
+                commit();
+                renderAll();
+              },
+            ),
+          );
           container.appendChild(wrap);
           return;
         }
@@ -520,14 +860,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
         body.innerHTML = renderMarkdown(block.raw).html;
       }
 
-      // Real interactive checkbox toggle (does NOT enter edit mode)
+      // Real interactive checkbox toggle in-place (never enters edit mode)
       const checkboxes = body.querySelectorAll<HTMLInputElement>("input.task-checkbox");
       checkboxes.forEach((cb, cbIdx) => {
         cb.disabled = false;
         cb.addEventListener("click", (e) => {
           e.stopPropagation();
           let seen = 0;
-          block.raw = block.raw.replace(/^(\s*[-*+]\s+\[)([ xX])(\])/gm, (m, p1, ch, p3) => {
+          block.raw = block.raw.replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?:\s|$))/gm, (m, p1, ch, p3) => {
             const cur = seen++;
             if (cur === cbIdx) {
               return `${p1}${ch.toLowerCase() === "x" ? " " : "x"}${p3}`;
@@ -535,11 +875,14 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
             return m;
           });
           commit();
-          renderAll();
         });
       });
 
       body.addEventListener("click", (e) => {
+        if (suppressNextClick) {
+          suppressNextClick = false;
+          return;
+        }
         const target = e.target as HTMLElement | null;
         if (target?.closest("a, button, input.task-checkbox")) return;
         openRawEdit();
@@ -549,40 +892,158 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
       container.appendChild(wrap);
 
       if (idx === focusIndex) {
-        openRawEdit();
+        openRawEdit(cursorPos);
       }
     });
 
     const tail = document.createElement("div");
     tail.className = "block-tail";
     tail.addEventListener("click", () => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
       blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
-      renderAll(blocks.length - 1);
+      renderAll(blocks.length - 1, 0);
     });
     container.appendChild(tail);
 
     void renderMermaidIn(container, mode, generation, isCurrent);
   };
 
+  // Rectangular marquee selection of blocks
+  let marqueeEl: HTMLElement | null = null;
+  let startX = 0;
+  let startY = 0;
+  let draggingMarquee = false;
+
+  editorArea.addEventListener(
+    "pointerdown",
+    (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        !target ||
+        target.closest(".block-textarea, .obsidian-table, .block-gutter, [contenteditable], a, button, input, .slash-menu")
+      ) {
+        return;
+      }
+      const areaRect = editorArea.getBoundingClientRect();
+      startX = e.clientX - areaRect.left + editorArea.scrollLeft;
+      startY = e.clientY - areaRect.top + editorArea.scrollTop;
+      draggingMarquee = false;
+
+      const onMove = (me: PointerEvent): void => {
+        const curX = me.clientX - areaRect.left + editorArea.scrollLeft;
+        const curY = me.clientY - areaRect.top + editorArea.scrollTop;
+        if (!draggingMarquee && Math.hypot(curX - startX, curY - startY) >= 8) {
+          draggingMarquee = true;
+          window.getSelection()?.removeAllRanges();
+          marqueeEl = document.createElement("div");
+          marqueeEl.className = "marquee-box";
+          editorArea.appendChild(marqueeEl);
+        }
+        if (!draggingMarquee || !marqueeEl) return;
+        const left = Math.min(startX, curX);
+        const top = Math.min(startY, curY);
+        const width = Math.abs(curX - startX);
+        const height = Math.abs(curY - startY);
+        marqueeEl.style.left = `${left}px`;
+        marqueeEl.style.top = `${top}px`;
+        marqueeEl.style.width = `${width}px`;
+        marqueeEl.style.height = `${height}px`;
+
+        selectedBlockIds.clear();
+        const boxRight = left + width;
+        const boxBottom = top + height;
+        container.querySelectorAll<HTMLElement>(".md-block").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const elLeft = r.left - areaRect.left + editorArea.scrollLeft;
+          const elTop = r.top - areaRect.top + editorArea.scrollTop;
+          const elRight = elLeft + r.width;
+          const elBottom = elTop + r.height;
+          const intersects = !(elRight < left || elLeft > boxRight || elBottom < top || elTop > boxBottom);
+          el.classList.toggle("block-selected", intersects);
+          if (intersects && el.dataset.blockId) selectedBlockIds.add(el.dataset.blockId);
+        });
+      };
+
+      const onUp = (): void => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        if (marqueeEl) {
+          marqueeEl.remove();
+          marqueeEl = null;
+        }
+        if (draggingMarquee) {
+          suppressNextClick = true;
+          window.setTimeout(() => (suppressNextClick = false), 50);
+        }
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    { signal },
+  );
+
+  // Global keyboard shortcuts for selected blocks
+  document.addEventListener(
+    "keydown",
+    (e: KeyboardEvent) => {
+      if (selectedBlockIds.size === 0) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable)) return;
+      if (document.querySelector(".modal-backdrop")) return;
+
+      if (e.key === "Escape") {
+        clearBlockSelection();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        const remaining = blocks.filter((b) => !selectedBlockIds.has(b.id));
+        blocks.length = 0;
+        if (remaining.length === 0) blocks.push({ id: nextBlockId(), raw: "", type: "paragraph" });
+        else blocks.push(...remaining);
+        selectedBlockIds.clear();
+        commit();
+        renderAll();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+        const text = blocks
+          .filter((b) => selectedBlockIds.has(b.id))
+          .map((b) => b.raw)
+          .join("\n\n");
+        if (text && navigator.clipboard?.writeText) {
+          void navigator.clipboard.writeText(text).catch(() => undefined);
+        }
+      }
+    },
+    { signal },
+  );
+
+  // Close context menu on outside click / scroll / Escape
+  document.addEventListener("pointerdown", () => closeContextMenu(), { signal });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && closeContextMenu(), { signal });
+  editorArea.addEventListener("scroll", () => closeContextMenu(), { signal, passive: true });
+
   renderAll();
 }
+
+// ---------- Obsidian-Style Interactive Table (NO dock, NO outer double border) ----------
 
 function createObsidianTable(
   parsed: ParsedTable,
   onSilentUpdate: (t: ParsedTable) => void,
   onStructureChange: () => void,
+  onDeleteTable: () => void,
 ): HTMLElement {
   const outer = document.createElement("div");
   outer.className = "block-body obsidian-table-outer";
+  outer.tabIndex = -1;
 
   let selRow: number | null = null;
   let selCol: number | null = null;
   let anchorCell: [number, number] | null = null;
   const selectedCells = new Set<string>();
-
-  const actionPill = document.createElement("div");
-  actionPill.className = "table-selection-pill";
-  actionPill.hidden = true;
 
   const clearSelection = (): void => {
     selRow = null;
@@ -591,8 +1052,6 @@ function createObsidianTable(
     table.querySelectorAll(".row-selected, .col-selected, .cell-selected").forEach((el) => {
       el.classList.remove("row-selected", "col-selected", "cell-selected");
     });
-    actionPill.hidden = true;
-    actionPill.innerHTML = "";
   };
 
   const applySelectionUI = (): void => {
@@ -601,110 +1060,30 @@ function createObsidianTable(
     });
     if (selRow !== null) {
       table.querySelectorAll(`[data-r="${selRow}"]`).forEach((el) => el.classList.add("row-selected"));
-      actionPill.hidden = false;
-      actionPill.innerHTML = "";
-      const mk = (label: string, fn: () => void): HTMLButtonElement => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "table-tb-btn";
-        b.textContent = label;
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          fn();
-        });
-        return b;
-      };
-      actionPill.append(
-        mk("↑", () => {
-          if (selRow !== null && selRow > 0) {
-            const tmp = parsed.rows[selRow - 1];
-            parsed.rows[selRow - 1] = parsed.rows[selRow];
-            parsed.rows[selRow] = tmp;
-            onStructureChange();
-          }
-        }),
-        mk("↓", () => {
-          if (selRow !== null && selRow < parsed.rows.length - 1) {
-            const tmp = parsed.rows[selRow + 1];
-            parsed.rows[selRow + 1] = parsed.rows[selRow];
-            parsed.rows[selRow] = tmp;
-            onStructureChange();
-          }
-        }),
-        mk("Excluir linha", () => {
-          if (selRow !== null) {
-            parsed.rows.splice(selRow, 1);
-            onStructureChange();
-          }
-        }),
-      );
-      return;
-    }
-    if (selCol !== null) {
+    } else if (selCol !== null) {
       table.querySelectorAll(`[data-c="${selCol}"]`).forEach((el) => el.classList.add("col-selected"));
-      actionPill.hidden = false;
-      actionPill.innerHTML = "";
-      const mk = (label: string, fn: () => void): HTMLButtonElement => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "table-tb-btn";
-        b.textContent = label;
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          fn();
-        });
-        return b;
-      };
-      actionPill.append(
-        mk("←", () => {
-          if (selCol !== null && selCol > 0) {
-            const c = selCol;
-            [parsed.headers[c - 1], parsed.headers[c]] = [parsed.headers[c], parsed.headers[c - 1]];
-            [parsed.aligns[c - 1], parsed.aligns[c]] = [parsed.aligns[c], parsed.aligns[c - 1]];
-            parsed.rows.forEach((r) => ([r[c - 1], r[c]] = [r[c], r[c - 1]]));
-            onStructureChange();
-          }
-        }),
-        mk("→", () => {
-          if (selCol !== null && selCol < parsed.headers.length - 1) {
-            const c = selCol;
-            [parsed.headers[c + 1], parsed.headers[c]] = [parsed.headers[c], parsed.headers[c + 1]];
-            [parsed.aligns[c + 1], parsed.aligns[c]] = [parsed.aligns[c], parsed.aligns[c + 1]];
-            parsed.rows.forEach((r) => ([r[c + 1], r[c]] = [r[c], r[c + 1]]));
-            onStructureChange();
-          }
-        }),
-        mk("Alinhar", () => {
-          if (selCol !== null) {
-            const next: Record<string, "left" | "center" | "right"> = {
-              left: "center",
-              center: "right",
-              right: "left",
-            };
-            parsed.aligns[selCol] = next[parsed.aligns[selCol]];
-            onStructureChange();
-          }
-        }),
-        mk("Excluir coluna", () => {
-          if (selCol !== null && parsed.headers.length > 1) {
-            parsed.headers.splice(selCol, 1);
-            parsed.aligns.splice(selCol, 1);
-            parsed.rows.forEach((r) => r.splice(selCol!, 1));
-            onStructureChange();
-          }
-        }),
-      );
-      return;
-    }
-    if (selectedCells.size > 0) {
+    } else {
       selectedCells.forEach((key) => {
         const [r, c] = key.split(":");
         table.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add("cell-selected");
       });
-      actionPill.hidden = true;
-    } else {
-      actionPill.hidden = true;
     }
+  };
+
+  const selectRange = (a: [number, number], b: [number, number]): void => {
+    selRow = null;
+    selCol = null;
+    selectedCells.clear();
+    const rMin = Math.min(a[0], b[0]);
+    const rMax = Math.max(a[0], b[0]);
+    const cMin = Math.min(a[1], b[1]);
+    const cMax = Math.max(a[1], b[1]);
+    for (let r = rMin; r <= rMax; r++) {
+      for (let c = cMin; c <= cMax; c++) {
+        selectedCells.add(`${r}:${c}`);
+      }
+    }
+    applySelectionUI();
   };
 
   const grid = document.createElement("div");
@@ -716,8 +1095,179 @@ function createObsidianTable(
   const table = document.createElement("table");
   table.className = "md-table obsidian-table";
 
+  const openTableCtx = (e: MouseEvent, rowIdx: number, colIdx: number): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    showContextMenu(e.clientX, e.clientY, [
+      {
+        label: "Inserir linha acima",
+        action: () => {
+          const at = Math.max(0, rowIdx);
+          parsed.rows.splice(at, 0, parsed.headers.map(() => ""));
+          onStructureChange();
+        },
+      },
+      {
+        label: "Inserir linha abaixo",
+        action: () => {
+          const at = rowIdx < 0 ? 0 : rowIdx + 1;
+          parsed.rows.splice(at, 0, parsed.headers.map(() => ""));
+          onStructureChange();
+        },
+      },
+      {
+        label: "Inserir coluna à esquerda",
+        action: () => {
+          parsed.headers.splice(colIdx, 0, "Coluna");
+          parsed.aligns.splice(colIdx, 0, "left");
+          parsed.rows.forEach((r) => r.splice(colIdx, 0, ""));
+          onStructureChange();
+        },
+      },
+      {
+        label: "Inserir coluna à direita",
+        action: () => {
+          parsed.headers.splice(colIdx + 1, 0, "Coluna");
+          parsed.aligns.splice(colIdx + 1, 0, "left");
+          parsed.rows.forEach((r) => r.splice(colIdx + 1, 0, ""));
+          onStructureChange();
+        },
+      },
+      {
+        label: "Alinhar à esquerda",
+        action: () => {
+          parsed.aligns[colIdx] = "left";
+          onStructureChange();
+        },
+      },
+      {
+        label: "Centralizar coluna",
+        action: () => {
+          parsed.aligns[colIdx] = "center";
+          onStructureChange();
+        },
+      },
+      {
+        label: "Alinhar à direita",
+        action: () => {
+          parsed.aligns[colIdx] = "right";
+          onStructureChange();
+        },
+      },
+      {
+        label: "Excluir linha",
+        disabled: rowIdx < 0,
+        action: () => {
+          if (rowIdx >= 0) {
+            parsed.rows.splice(rowIdx, 1);
+            onStructureChange();
+          }
+        },
+      },
+      {
+        label: "Excluir coluna",
+        disabled: parsed.headers.length <= 1,
+        action: () => {
+          if (parsed.headers.length > 1) {
+            parsed.headers.splice(colIdx, 1);
+            parsed.aligns.splice(colIdx, 1);
+            parsed.rows.forEach((r) => r.splice(colIdx, 1));
+            onStructureChange();
+          }
+        },
+      },
+      {
+        label: "Excluir tabela",
+        action: () => onDeleteTable(),
+      },
+    ]);
+  };
+
+  // Mouse-drag rectangular selection across cells (preserves single-cell text selection)
+  const attachCellPointer = (el: HTMLElement, rIdx: number, cIdx: number): void => {
+    el.addEventListener("input", () => {
+      if (rIdx === -1) parsed.headers[cIdx] = el.textContent ?? "";
+      else parsed.rows[rIdx][cIdx] = el.textContent ?? "";
+      onSilentUpdate(parsed);
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const nextCell = table.querySelector<HTMLElement>(`[data-r="${rIdx + 1}"][data-c="${cIdx}"]`);
+        nextCell?.focus();
+      }
+    });
+    el.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      document.execCommand("insertText", false, text);
+    });
+    el.addEventListener("contextmenu", (e) => openTableCtx(e, rIdx, cIdx));
+    el.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (e.shiftKey && anchorCell) {
+        e.preventDefault();
+        selectRange(anchorCell, [rIdx, cIdx]);
+        return;
+      }
+      const startRC: [number, number] = [rIdx, cIdx];
+      anchorCell = startRC;
+      let isRect = false;
+
+      const onMove = (me: MouseEvent): void => {
+        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
+        const cell = hit?.closest<HTMLElement>("th[data-c], td[data-c]");
+        if (!cell || !table.contains(cell)) return;
+        const nr = Number(cell.dataset.r);
+        const nc = Number(cell.dataset.c);
+        if (!isRect && (nr !== startRC[0] || nc !== startRC[1])) {
+          isRect = true;
+          window.getSelection()?.removeAllRanges();
+          table.classList.add("is-rect-selecting");
+        }
+        if (isRect) selectRange(startRC, [nr, nc]);
+      };
+
+      const onUp = (): void => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        table.classList.remove("is-rect-selecting");
+        if (isRect) outer.focus({ preventScroll: true });
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  };
+
+  // Delete / Backspace for selected row, column, or multi-cell range
+  outer.addEventListener("keydown", (e) => {
+    if (e.key !== "Delete" && e.key !== "Backspace") return;
+    if (selRow !== null) {
+      e.preventDefault();
+      parsed.rows.splice(selRow, 1);
+      onStructureChange();
+    } else if (selCol !== null && parsed.headers.length > 1) {
+      e.preventDefault();
+      parsed.headers.splice(selCol, 1);
+      parsed.aligns.splice(selCol, 1);
+      parsed.rows.forEach((r) => r.splice(selCol!, 1));
+      onStructureChange();
+    } else if (selectedCells.size > 1) {
+      e.preventDefault();
+      selectedCells.forEach((key) => {
+        const [rStr, cStr] = key.split(":");
+        const r = Number(rStr);
+        const c = Number(cStr);
+        if (r === -1) parsed.headers[c] = "";
+        else if (parsed.rows[r]) parsed.rows[r][c] = "";
+      });
+      onStructureChange();
+    }
+  });
+
+  // Column selector / drag-to-reorder handles
   const thead = document.createElement("thead");
-  // Column selector handle row
   const colHandleRow = document.createElement("tr");
   colHandleRow.className = "table-col-handle-row";
   const cornerTh = document.createElement("th");
@@ -731,14 +1281,55 @@ function createObsidianTable(
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "table-handle-bar";
-    btn.title = "Selecionar coluna";
-    btn.addEventListener("click", (e) => {
+    btn.title = "Clique para selecionar · Arraste para mover coluna";
+
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
       e.stopPropagation();
-      const was = selCol === cIdx;
-      clearSelection();
-      if (!was) selCol = cIdx;
-      applySelectionUI();
+      btn.setPointerCapture(e.pointerId);
+      const sx = e.clientX;
+      let dragging = false;
+      let targetCol = cIdx;
+
+      const onMove = (me: PointerEvent): void => {
+        if (!dragging && Math.abs(me.clientX - sx) >= 5) dragging = true;
+        if (!dragging) return;
+        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
+        const colEl = hit?.closest<HTMLElement>("[data-c]");
+        table.querySelectorAll(".table-drop-target-col").forEach((x) => x.classList.remove("table-drop-target-col"));
+        if (colEl && table.contains(colEl)) {
+          targetCol = Number(colEl.dataset.c);
+          table.querySelectorAll(`[data-c="${targetCol}"]`).forEach((x) => x.classList.add("table-drop-target-col"));
+        }
+      };
+
+      const onUp = (): void => {
+        btn.removeEventListener("pointermove", onMove);
+        btn.removeEventListener("pointerup", onUp);
+        table.querySelectorAll(".table-drop-target-col").forEach((x) => x.classList.remove("table-drop-target-col"));
+        if (dragging && targetCol !== cIdx) {
+          const [h] = parsed.headers.splice(cIdx, 1);
+          parsed.headers.splice(targetCol, 0, h);
+          const [a] = parsed.aligns.splice(cIdx, 1);
+          parsed.aligns.splice(targetCol, 0, a);
+          parsed.rows.forEach((r) => {
+            const [cell] = r.splice(cIdx, 1);
+            r.splice(targetCol, 0, cell);
+          });
+          onStructureChange();
+        } else {
+          const was = selCol === cIdx;
+          clearSelection();
+          if (!was) selCol = cIdx;
+          applySelectionUI();
+          outer.focus({ preventScroll: true });
+        }
+      };
+
+      btn.addEventListener("pointermove", onMove);
+      btn.addEventListener("pointerup", onUp);
     });
+
     hth.appendChild(btn);
     colHandleRow.appendChild(hth);
   });
@@ -757,39 +1348,13 @@ function createObsidianTable(
     th.dataset.r = "-1";
     th.dataset.c = String(cIdx);
     th.textContent = h;
-    th.addEventListener("input", () => {
-      parsed.headers[cIdx] = th.textContent ?? "";
-      onSilentUpdate(parsed);
-    });
-    th.addEventListener("click", (e) => {
-      if (e.shiftKey && anchorCell) {
-        e.preventDefault();
-        selectRange(anchorCell, [-1, cIdx]);
-      } else {
-        anchorCell = [-1, cIdx];
-      }
-    });
+    attachCellPointer(th, -1, cIdx);
     htr.appendChild(th);
   });
   thead.appendChild(htr);
   table.appendChild(thead);
 
-  const selectRange = (a: [number, number], b: [number, number]): void => {
-    selRow = null;
-    selCol = null;
-    selectedCells.clear();
-    const rMin = Math.min(a[0], b[0]);
-    const rMax = Math.max(a[0], b[0]);
-    const cMin = Math.min(a[1], b[1]);
-    const cMax = Math.max(a[1], b[1]);
-    for (let r = rMin; r <= rMax; r++) {
-      for (let c = cMin; c <= cMax; c++) {
-        selectedCells.add(`${r}:${c}`);
-      }
-    }
-    applySelectionUI();
-  };
-
+  // Body rows with drag-to-reorder handles
   const tbody = document.createElement("tbody");
   parsed.rows.forEach((row, rIdx) => {
     const tr = document.createElement("tr");
@@ -799,14 +1364,49 @@ function createObsidianTable(
     const rBtn = document.createElement("button");
     rBtn.type = "button";
     rBtn.className = "table-handle-bar vertical";
-    rBtn.title = "Selecionar linha";
-    rBtn.addEventListener("click", (e) => {
+    rBtn.title = "Clique para selecionar · Arraste para mover linha";
+
+    rBtn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
       e.stopPropagation();
-      const was = selRow === rIdx;
-      clearSelection();
-      if (!was) selRow = rIdx;
-      applySelectionUI();
+      rBtn.setPointerCapture(e.pointerId);
+      const sy = e.clientY;
+      let dragging = false;
+      let targetRow = rIdx;
+
+      const onMove = (me: PointerEvent): void => {
+        if (!dragging && Math.abs(me.clientY - sy) >= 5) dragging = true;
+        if (!dragging) return;
+        const hit = document.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
+        const rowEl = hit?.closest<HTMLElement>("tbody tr");
+        table.querySelectorAll(".table-drop-target-row").forEach((x) => x.classList.remove("table-drop-target-row"));
+        if (rowEl && table.contains(rowEl)) {
+          targetRow = Array.from(tbody.children).indexOf(rowEl);
+          rowEl.classList.add("table-drop-target-row");
+        }
+      };
+
+      const onUp = (): void => {
+        rBtn.removeEventListener("pointermove", onMove);
+        rBtn.removeEventListener("pointerup", onUp);
+        table.querySelectorAll(".table-drop-target-row").forEach((x) => x.classList.remove("table-drop-target-row"));
+        if (dragging && targetRow >= 0 && targetRow !== rIdx) {
+          const [moved] = parsed.rows.splice(rIdx, 1);
+          parsed.rows.splice(targetRow, 0, moved);
+          onStructureChange();
+        } else {
+          const was = selRow === rIdx;
+          clearSelection();
+          if (!was) selRow = rIdx;
+          applySelectionUI();
+          outer.focus({ preventScroll: true });
+        }
+      };
+
+      rBtn.addEventListener("pointermove", onMove);
+      rBtn.addEventListener("pointerup", onUp);
     });
+
     rHandleTd.appendChild(rBtn);
     tr.appendChild(rHandleTd);
 
@@ -817,32 +1417,7 @@ function createObsidianTable(
       td.dataset.r = String(rIdx);
       td.dataset.c = String(cIdx);
       td.textContent = cell;
-      td.addEventListener("input", () => {
-        parsed.rows[rIdx][cIdx] = td.textContent ?? "";
-        onSilentUpdate(parsed);
-      });
-      td.addEventListener("click", (e) => {
-        if (e.shiftKey && anchorCell) {
-          e.preventDefault();
-          selectRange(anchorCell, [rIdx, cIdx]);
-        } else {
-          anchorCell = [rIdx, cIdx];
-          if (selectedCells.size > 0) clearSelection();
-        }
-      });
-      td.addEventListener("keydown", (e) => {
-        if ((e.key === "Delete" || e.key === "Backspace") && selectedCells.size > 1) {
-          e.preventDefault();
-          selectedCells.forEach((key) => {
-            const [rStr, cStr] = key.split(":");
-            const r = Number(rStr);
-            const c = Number(cStr);
-            if (r === -1) parsed.headers[c] = "";
-            else if (parsed.rows[r]) parsed.rows[r][c] = "";
-          });
-          onStructureChange();
-        }
-      });
+      attachCellPointer(td, rIdx, cIdx);
       tr.appendChild(td);
     });
     tbody.appendChild(tr);
@@ -876,6 +1451,6 @@ function createObsidianTable(
   });
 
   grid.append(scrollWrap, edgeCol, edgeRow);
-  outer.append(actionPill, grid);
+  outer.append(grid);
   return outer;
 }
