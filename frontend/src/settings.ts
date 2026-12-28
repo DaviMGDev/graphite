@@ -3,6 +3,7 @@ import { hydrateIcons, iconSvg, previewIconSvg } from "./icons.js";
 import { BUILTIN_FONTS, LIGATURE_SAMPLE } from "./themes.js";
 import { escapeHtml } from "./markdown.js";
 import { showToast, trapTabKey } from "./overlay.js";
+import { errorMessage } from "./util.js";
 
 export interface SettingsContext {
   settings: Settings;
@@ -26,9 +27,10 @@ export interface SettingsHooks {
   openExternal(url: string): Promise<void>;
 }
 
-type SectionId = "appearance" | "icons" | "typography" | "about";
+type SectionId = "editor" | "appearance" | "icons" | "typography" | "about";
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: string }> = [
+  { id: "editor", label: "Editor", icon: "file-text" },
   { id: "appearance", label: "Aparência", icon: "palette" },
   { id: "icons", label: "Ícones", icon: "icons" },
   { id: "typography", label: "Tipografia", icon: "type" },
@@ -43,7 +45,7 @@ let backdrop: HTMLElement | null = null;
 let panel: HTMLElement | null = null;
 let contentEl: HTMLElement | null = null;
 let modalHooks: SettingsHooks | null = null;
-let activeSection: SectionId = "appearance";
+let activeSection: SectionId = "editor";
 let previousFocus: HTMLElement | null = null;
 
 export function isSettingsOpen(): boolean {
@@ -63,12 +65,6 @@ export function closeSettingsModal(): void {
   previousFocus = null;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return String(error);
-}
-
 function formatBytes(size: number): string {
   if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(size / 1024))} KB`;
@@ -80,6 +76,49 @@ function modeLabel(mode: string): string {
 
 function currentTheme(ctx: SettingsContext): ThemeInfo {
   return ctx.themes.find((t) => t.id === ctx.settings.theme) ?? ctx.themes[0];
+}
+
+function renderSwitchRow(opts: {
+  id: string;
+  setting: string;
+  focusKey: string;
+  title: string;
+  hint: string;
+  checked: boolean;
+}): string {
+  return `<div class="switch-row">
+    <label class="switch-label" for="${escapeHtml(opts.id)}">
+      <span class="switch-title">${escapeHtml(opts.title)}</span>
+      <span class="settings-hint">${opts.hint}</span>
+    </label>
+    <input type="checkbox" id="${escapeHtml(opts.id)}" class="switch-input" data-setting="${escapeHtml(opts.setting)}" data-focus-key="${escapeHtml(opts.focusKey)}" ${opts.checked ? "checked" : ""} />
+  </div>`;
+}
+
+function renderEditor(ctx: SettingsContext): string {
+  return `
+    <section class="settings-section">
+      <h2 class="settings-title">Editor</h2>
+      <p class="settings-desc">Comportamento de edição e salvamento dos seus documentos Markdown.</p>
+      <div class="settings-form">
+        ${renderSwitchRow({
+          id: "setting-auto-save",
+          setting: "autoSave",
+          focusKey: "auto-save",
+          title: "Salvamento automático (Auto-save)",
+          hint: "Salva automaticamente arquivos já existentes em disco ao editar. Rascunhos novos continuam exigindo Ctrl+S.",
+          checked: Boolean(ctx.settings.autoSave),
+        })}
+        ${renderSwitchRow({
+          id: "setting-inline-title",
+          setting: "inlineTitle",
+          focusKey: "inline-title",
+          title: "Título editável acima do documento",
+          hint: "Mostra o nome do arquivo como título editável. Clique nele para renomear o arquivo no disco.",
+          checked: Boolean(ctx.settings.inlineTitle),
+        })}
+      </div>
+    </section>`;
 }
 
 function renderAppearance(ctx: SettingsContext): string {
@@ -95,7 +134,7 @@ function renderAppearance(ctx: SettingsContext): string {
         .map((mode) => (mode === "light" ? "claro" : "escuro"))
         .join(" / ");
       return `<button type="button" class="theme-card ${active ? "active" : ""}" data-settings-action="select-theme" data-theme-id="${escapeHtml(theme.id)}" data-focus-key="theme-${escapeHtml(theme.id)}" aria-pressed="${active}">
-        <span class="theme-card-top"><span class="theme-swatch">${swatch}</span><span class="badge">${theme.builtin ? "Interno" : "Importado"}</span></span>
+        <span class="theme-card-top"><span class="theme-swatch">${swatch}</span><span class="theme-card-badges"><span class="badge">${theme.builtin ? "Interno" : "Importado"}</span>${theme.builtin ? "" : `<span role="button" tabindex="0" class="card-delete-btn" data-settings-action="delete-theme" data-theme-id="${escapeHtml(theme.id)}" title="Remover tema ${escapeHtml(theme.name)}" aria-label="Remover tema ${escapeHtml(theme.name)}" data-icon="trash"></span>`}</span></span>
         <span class="theme-card-name">${escapeHtml(theme.name)}</span>
         <span class="theme-card-desc">${escapeHtml(theme.description || "Tema personalizado.")}</span>
         <span class="theme-card-meta">v${escapeHtml(theme.version || "1.0.0")} · ${escapeHtml(modes || "escuro")}${theme.builtin ? "" : " · CSS próprio"}</span>
@@ -131,15 +170,6 @@ function renderAppearance(ctx: SettingsContext): string {
           ${activeTheme.builtin ? "" : `<button type="button" class="btn btn-danger" data-settings-action="delete-theme" data-theme-id="${escapeHtml(activeTheme.id)}" data-focus-key="delete-theme" data-icon="trash"><span>Remover tema importado</span></button>`}
         </div>
       </div>
-      <div class="settings-inline">
-        <div class="field-group">
-          <span class="field-label">Salvamento automático (Auto-save)</span>
-          <span class="settings-hint" style="margin:0">Salva automaticamente arquivos já existentes em disco ao editar. Rascunhos novos continuam exigindo Ctrl+S.</span>
-        </div>
-        <button type="button" class="btn ${ctx.settings.autoSave ? "btn-primary" : ""}" data-settings-action="toggle-auto-save" aria-pressed="${Boolean(ctx.settings.autoSave)}">
-          <span>${ctx.settings.autoSave ? "Ligado" : "Desligado"}</span>
-        </button>
-      </div>
       <p class="settings-hint">Temas importados ficam em <code>%APPDATA%\\Graphite\\themes</code>. O CSS do pacote é limitado ao próprio tema e não pode carregar recursos remotos.</p>
       <details class="settings-details">
         <summary>Formato de um pacote de tema (.zip)</summary>
@@ -173,14 +203,17 @@ function packDisplayName(id: string, ctx: SettingsContext): string {
 
 function renderIconPackCard(
   ctx: SettingsContext,
-  opts: { value: string; title: string; description: string; badge: string; themeDefault: string },
+  opts: { value: string; title: string; description: string; badge: string; themeDefault: string; deletable?: boolean },
 ): string {
   const selected = ctx.settings.iconPack === opts.value;
   const previews = ICON_PREVIEW_NAMES.map(
     (name) => `<span class="icon-preview">${previewIconSvg(ctx.iconPacks, opts.value, opts.themeDefault, name)}</span>`,
   ).join("");
+  const delBtn = opts.deletable
+    ? `<span role="button" tabindex="0" class="card-delete-btn" data-settings-action="delete-icon-pack" data-pack-id="${escapeHtml(opts.value)}" title="Remover pacote ${escapeHtml(opts.title)}" aria-label="Remover pacote ${escapeHtml(opts.title)}" data-icon="trash"></span>`
+    : "";
   return `<button type="button" class="icon-pack-card ${selected ? "active" : ""}" data-settings-action="select-icon-pack" data-pack-id="${escapeHtml(opts.value)}" data-focus-key="pack-${escapeHtml(opts.value)}" aria-pressed="${selected}">
-    <span class="icon-pack-head"><span class="icon-pack-name">${escapeHtml(opts.title)}</span><span class="badge">${escapeHtml(opts.badge)}</span></span>
+    <span class="icon-pack-head"><span class="icon-pack-name">${escapeHtml(opts.title)}</span><span class="theme-card-badges"><span class="badge">${escapeHtml(opts.badge)}</span>${delBtn}</span></span>
     <span class="icon-grid" aria-hidden="true">${previews}</span>
     <span class="icon-pack-desc">${escapeHtml(opts.description)}</span>
   </button>`;
@@ -262,7 +295,7 @@ function renderTypography(ctx: SettingsContext): string {
   const customFonts = ctx.fonts;
   const uiOptions = [
     `<option value="" ${ctx.settings.fontUi === "" ? "selected" : ""}>Padrão do tema</option>`,
-    ...BUILTIN_FONTS.filter((f) => f.kind === "ui" || f.kind === "both").map(
+    ...BUILTIN_FONTS.filter((f) => f.id !== "" && (f.kind === "ui" || f.kind === "both")).map(
       (f) => `<option value="${f.id}" ${ctx.settings.fontUi === f.id ? "selected" : ""}>${escapeHtml(f.name)} — ${escapeHtml(f.hint)}</option>`,
     ),
     ...customFonts.map(
@@ -273,6 +306,9 @@ function renderTypography(ctx: SettingsContext): string {
   const currentMono = ctx.settings.fontMono === "jetbrains-mono" ? "" : ctx.settings.fontMono;
   const monoOptions = [
     `<option value="" ${currentMono === "" ? "selected" : ""}>JetBrains Mono — padrão com ligaduras</option>`,
+    ...BUILTIN_FONTS.filter((f) => f.kind === "mono" && f.id !== "jetbrains-mono").map(
+      (f) => `<option value="${f.id}" ${currentMono === f.id ? "selected" : ""}>${escapeHtml(f.name)} — ${escapeHtml(f.hint)}</option>`,
+    ),
     ...customFonts.map(
       (f) =>
         `<option value="custom:${escapeHtml(f.id)}" ${currentMono === `custom:${f.id}` ? "selected" : ""}>${escapeHtml(fontLabel(f))}</option>`,
@@ -300,28 +336,22 @@ function renderTypography(ctx: SettingsContext): string {
         <label class="field-group">
           <span class="field-label">Fonte da interface e do texto</span>
           <select class="select" data-setting="fontUi" data-focus-key="font-ui" aria-label="Fonte da interface">${uiOptions}</select>
-          <span class="settings-hint">Também é usada no texto renderizado. “Padrão do tema” usa a fonte definida pelo tema atual (Kalam no Graphite, Segoe UI no Fluent).</span>
+          <span class="settings-hint">Também é usada no texto renderizado. “Padrão do tema” usa a fonte definida pelo tema atual (Inter no Graphite, Segoe UI no Fluent).</span>
         </label>
         <label class="field-group">
           <span class="field-label">Fonte do editor e de código</span>
           <select class="select" data-setting="fontMono" data-focus-key="font-mono" aria-label="Fonte do editor e de código">${monoOptions}</select>
           <span class="settings-hint">Aplicada ao editor de código-fonte e aos blocos de código do Markdown.</span>
         </label>
-        <div class="switch-row">
-          <label class="switch-label" for="setting-ligatures">
-            <span class="switch-title">Ligaduras tipográficas</span>
-            <span class="settings-hint">Transforma sequências como <code>-&gt;</code>, <code>=&gt;</code>, <code>!=</code> e <code>===</code> em glifos únicos quando a fonte escolhida suporta os recursos OpenType <code>liga</code> e <code>calt</code>.</span>
-          </label>
-          <input type="checkbox" id="setting-ligatures" class="switch-input" data-setting="ligatures" data-focus-key="ligatures" ${ctx.settings.ligatures ? "checked" : ""} />
-        </div>
+        ${renderSwitchRow({
+          id: "setting-ligatures",
+          setting: "ligatures",
+          focusKey: "ligatures",
+          title: "Ligaduras tipográficas",
+          hint: "Transforma sequências como <code>-&gt;</code>, <code>=&gt;</code>, <code>!=</code> e <code>===</code> em glifos únicos quando a fonte escolhida suporta os recursos OpenType <code>liga</code> e <code>calt</code>.",
+          checked: Boolean(ctx.settings.ligatures),
+        })}
         <pre class="ligature-sample" aria-label="Amostra de ligaduras">${escapeHtml(LIGATURE_SAMPLE)}</pre>
-        <div class="switch-row">
-          <label class="switch-label" for="setting-inline-title">
-            <span class="switch-title">Título editável acima do documento</span>
-            <span class="settings-hint">Mostra o nome do arquivo como título editável. Clique nele para renomear o arquivo no disco.</span>
-          </label>
-          <input type="checkbox" id="setting-inline-title" class="switch-input" data-setting="inlineTitle" data-focus-key="inline-title" ${ctx.settings.inlineTitle ? "checked" : ""} />
-        </div>
       </div>
       <div class="settings-subhead">
         <h3 class="settings-subtitle">Fontes personalizadas</h3>
@@ -334,14 +364,19 @@ function renderTypography(ctx: SettingsContext): string {
 
 function renderAbout(ctx: SettingsContext): string {
   const shortcuts: Array<[string, string]> = [
+    ["Ctrl + P / K", "Paleta de comandos"],
+    ["Ctrl + F", "Localizar"],
+    ["Ctrl + H", "Localizar e substituir"],
     ["Ctrl + N", "Nova aba"],
     ["Ctrl + O", "Abrir arquivo(s)"],
     ["Ctrl + S", "Salvar"],
     ["Ctrl + Shift + S", "Salvar como"],
     ["Ctrl + W", "Fechar aba"],
     ["Ctrl + Tab", "Próxima aba"],
+    ["Ctrl + Z / Y", "Desfazer / Refazer"],
     ["Ctrl + 1 / 2 / 3", "Visualizar / Fonte / Leitura"],
-    ["Ctrl + \\", "Mostrar ou ocultar painel lateral"],
+    ["Ctrl + \\", "Mostrar ou ocultar sumário"],
+    ["/", "Menu de comandos no editor"],
     ["Ctrl + ,", "Configurações"],
   ];
   return `
@@ -356,12 +391,18 @@ function renderAbout(ctx: SettingsContext): string {
       <p class="settings-desc">Editor Markdown desktop local-first: arquivos reais, visualização com tabelas, matemática e diagramas Mermaid, temas, ícones e fontes customizáveis — tudo funcionando offline.</p>
       <div class="about-grid">
         <div class="about-card">
-          <span class="about-card-label">Dados do aplicativo</span>
+          <div class="about-card-head">
+            <span class="about-card-label">Dados do aplicativo</span>
+            <button type="button" class="btn btn-compact" data-settings-action="copy-path" data-copy-value="${escapeHtml(ctx.dataDir)}" data-icon="copy"><span>Copiar</span></button>
+          </div>
           <code class="about-path">${escapeHtml(ctx.dataDir)}</code>
           <span class="settings-hint">Configurações, sessão, temas, ícones e fontes importados.</span>
         </div>
         <div class="about-card">
-          <span class="about-card-label">Documentos</span>
+          <div class="about-card-head">
+            <span class="about-card-label">Documentos</span>
+            <button type="button" class="btn btn-compact" data-settings-action="copy-path" data-copy-value="${escapeHtml(ctx.documentsDir)}" data-icon="copy"><span>Copiar</span></button>
+          </div>
           <code class="about-path">${escapeHtml(ctx.documentsDir)}</code>
           <span class="settings-hint">Pasta inicial sugerida em “Salvar como”. Os arquivos ficam onde você escolher.</span>
         </div>
@@ -387,6 +428,8 @@ function renderAbout(ctx: SettingsContext): string {
 
 function renderContent(ctx: SettingsContext): string {
   switch (activeSection) {
+    case "editor":
+      return renderEditor(ctx);
     case "appearance":
       return renderAppearance(ctx);
     case "icons":
@@ -403,22 +446,29 @@ function renderSettings(focusKey?: string): void {
   const ctx = modalHooks.context();
   const active = document.activeElement as HTMLElement | null;
   const previousKey = focusKey ?? (active && panel.contains(active) ? active.dataset.focusKey : undefined);
+  const prevScroll = contentEl.scrollTop;
+  const openDetails = new Set<number>();
+  contentEl.querySelectorAll("details.settings-details").forEach((d, idx) => {
+    if (d.hasAttribute("open")) openDetails.add(idx);
+  });
+
   panel.querySelectorAll<HTMLElement>(".settings-nav-btn").forEach((btn) => {
     const selected = btn.dataset.section === activeSection;
     btn.classList.toggle("active", selected);
     btn.setAttribute("aria-selected", String(selected));
     btn.tabIndex = selected ? 0 : -1;
   });
+  contentEl.setAttribute("aria-labelledby", `settings-nav-${activeSection}`);
   contentEl.innerHTML = renderContent(ctx);
-  hydrateIcons(panel);
+  contentEl.querySelectorAll("details.settings-details").forEach((d, idx) => {
+    if (openDetails.has(idx)) d.setAttribute("open", "");
+  });
+  contentEl.scrollTop = prevScroll;
+  hydrateIcons(contentEl);
   if (previousKey) {
     const next = panel.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(previousKey)}"]`);
     if (next) next.focus({ preventScroll: true });
   }
-}
-
-function errorToString(error: unknown): string {
-  return errorMessage(error);
 }
 
 async function runAction(fn: () => Promise<void>): Promise<void> {
@@ -426,7 +476,7 @@ async function runAction(fn: () => Promise<void>): Promise<void> {
     await fn();
   } catch (error) {
     console.error(error);
-    const msg = errorToString(error);
+    const msg = errorMessage(error);
     showToast(msg ? `Não foi possível concluir: ${msg}` : "Não foi possível concluir a ação.", "error");
   }
 }
@@ -439,14 +489,40 @@ async function handleSettingsClick(event: MouseEvent): Promise<void> {
   const hooks = modalHooks;
   if (!action) return;
   switch (action) {
+    case "nav": {
+      const section = target.dataset.section as SectionId;
+      if (section && SECTIONS.some((s) => s.id === section)) {
+        activeSection = section;
+        renderSettings(`nav-${section}`);
+        contentEl?.scrollTo({ top: 0 });
+      }
+      break;
+    }
     case "select-theme": {
       const theme = hooks.context().themes.find((t) => t.id === target.dataset.themeId);
       if (theme) {
         await runAction(async () => {
           const ctx = hooks.context();
-          const mode = (theme.modes ?? []).includes(ctx.settings.mode) ? ctx.settings.mode : theme.defaultMode;
+          const supportedModes = theme.modes ?? ["dark"];
+          const bothModes = supportedModes.includes("dark") && supportedModes.includes("light");
+          const mode =
+            ctx.settings.mode === "system" && bothModes
+              ? "system"
+              : supportedModes.includes(ctx.settings.mode)
+                ? ctx.settings.mode
+                : theme.defaultMode;
           await hooks.updateSettings({ theme: theme.id, mode });
           renderSettings();
+        });
+      }
+      break;
+    }
+    case "copy-path": {
+      const val = target.dataset.copyValue ?? "";
+      if (val) {
+        await runAction(async () => {
+          await navigator.clipboard.writeText(val);
+          showToast("Caminho copiado.", "info");
         });
       }
       break;
@@ -547,6 +623,7 @@ async function handleSettingsChange(event: Event): Promise<void> {
     else if (key === "fontMono") await hooks.updateSettings({ fontMono: target.value });
     else if (key === "ligatures" && target instanceof HTMLInputElement) await hooks.updateSettings({ ligatures: target.checked });
     else if (key === "inlineTitle" && target instanceof HTMLInputElement) await hooks.updateSettings({ inlineTitle: target.checked });
+    else if (key === "autoSave" && target instanceof HTMLInputElement) await hooks.updateSettings({ autoSave: target.checked });
     renderSettings(target.dataset.focusKey);
   });
 }
@@ -573,7 +650,7 @@ export function openSettingsModal(hooks: SettingsHooks): void {
 
   const nav = SECTIONS.map(
     (section) =>
-      `<button type="button" class="settings-nav-btn ${section.id === activeSection ? "active" : ""}" role="tab" aria-selected="${section.id === activeSection}" data-settings-action="nav" data-section="${section.id}" data-focus-key="nav-${section.id}" data-icon="${section.icon}" tabindex="${section.id === activeSection ? "0" : "-1"}"><span>${section.label}</span></button>`,
+      `<button type="button" id="settings-nav-${section.id}" class="settings-nav-btn ${section.id === activeSection ? "active" : ""}" role="tab" aria-selected="${section.id === activeSection}" data-settings-action="nav" data-section="${section.id}" data-focus-key="nav-${section.id}" data-icon="${section.icon}" tabindex="${section.id === activeSection ? "0" : "-1"}"><span>${section.label}</span></button>`,
   ).join("");
 
   panel.innerHTML = `
@@ -583,7 +660,7 @@ export function openSettingsModal(hooks: SettingsHooks): void {
     </header>
     <div class="settings-layout">
       <nav class="settings-nav" role="tablist" aria-label="Seções das configurações" aria-orientation="vertical">${nav}</nav>
-      <div class="settings-content" id="settings-content" tabindex="-1"></div>
+      <div class="settings-content" id="settings-content" role="tabpanel" aria-labelledby="settings-nav-${activeSection}" tabindex="-1"></div>
     </div>
     <footer class="settings-footer">
       <span class="settings-footer-hint">As alterações são aplicadas e salvas automaticamente.</span>
@@ -592,17 +669,13 @@ export function openSettingsModal(hooks: SettingsHooks): void {
   backdrop.appendChild(panel);
   contentEl = panel.querySelector<HTMLElement>("#settings-content");
   root.appendChild(backdrop);
+  hydrateIcons(panel);
 
   panel.addEventListener("click", (event) => {
-    const navBtn = (event.target as HTMLElement).closest<HTMLElement>('.settings-nav-btn[data-settings-action="nav"]');
-    if (navBtn && panel?.contains(navBtn)) {
-      const section = navBtn.dataset.section as SectionId;
-      if (section && SECTIONS.some((s) => s.id === section)) {
-        activeSection = section;
-        renderSettings(`nav-${section}`);
-        contentEl?.scrollTo({ top: 0 });
-      }
-      return;
+    const delBtn = (event.target as HTMLElement).closest<HTMLElement>(".card-delete-btn");
+    if (delBtn && panel?.contains(delBtn)) {
+      event.preventDefault();
+      event.stopPropagation();
     }
     void handleSettingsClick(event);
   });
@@ -623,12 +696,17 @@ export function openSettingsModal(hooks: SettingsHooks): void {
       return;
     }
     const navBtn = (event.target as HTMLElement).closest<HTMLElement>('.settings-nav-btn[data-settings-action="nav"]');
-    if (navBtn && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    if (navBtn && (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")) {
       event.preventDefault();
       const current = SECTIONS.findIndex((s) => s.id === activeSection);
-      const next = (current + (event.key === "ArrowDown" ? 1 : SECTIONS.length - 1)) % SECTIONS.length;
+      let next = current;
+      if (event.key === "ArrowDown") next = (current + 1) % SECTIONS.length;
+      else if (event.key === "ArrowUp") next = (current + SECTIONS.length - 1) % SECTIONS.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = SECTIONS.length - 1;
       activeSection = SECTIONS[next].id;
       renderSettings(`nav-${activeSection}`);
+      contentEl?.scrollTo({ top: 0 });
       panel?.querySelector<HTMLElement>(`[data-focus-key="nav-${activeSection}"]`)?.focus();
     }
   });

@@ -136,6 +136,7 @@ const GRAPHITE_CSS = `
 .confirm-panel,
 .toast,
 .slash-menu,
+.find-bar,
 .palette-panel {
   background: var(--bg-elevated);
   border: 2px solid var(--border-strong);
@@ -407,6 +408,7 @@ const FLUENT_CSS = `
 .confirm-panel,
 .toast,
 .slash-menu,
+.find-bar,
 .palette-panel {
   background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
   backdrop-filter: blur(20px);
@@ -417,12 +419,22 @@ const FLUENT_CSS = `
 .palette-input {
   border-bottom: 1px solid var(--border);
 }
-.slash-item:hover,
 .slash-item.active,
-.palette-item:hover,
 .palette-item.active {
   background: var(--accent-soft);
   color: var(--text-primary);
+}
+.find-toggle-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
+}
+::highlight(graphite-find) {
+  background-color: color-mix(in srgb, var(--warning, #fbbf24) 34%, transparent);
+}
+::highlight(graphite-find-active) {
+  background-color: var(--accent);
+  color: var(--text-on-accent);
 }
 .menu-item {
   border-radius: var(--radius-sm);
@@ -461,8 +473,11 @@ const FLUENT_CSS = `
   border-radius: 999px;
   background: var(--accent-soft);
 }
+.md-block {
+  border: 1px solid transparent;
+}
 .md-block.editing {
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .md-block.block-selected {
   background: var(--accent-soft) !important;

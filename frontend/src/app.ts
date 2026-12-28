@@ -14,7 +14,7 @@ import type {
 import { Events, Window as WailsWindow } from "@wailsio/runtime";
 import { applyAppearance } from "./appearance.js";
 import { hydrateIcons, iconSvg } from "./icons.js";
-import { builtinMonoFontStack, builtinThemes, builtinUiFontStack } from "./themes.js";
+import { builtinMonoFontStack, builtinThemes, builtinUiFontStack, BUILTIN_FONTS } from "./themes.js";
 import {
   escapeHtml,
   extractOutline,
@@ -24,7 +24,23 @@ import {
   type OutlineItem,
 } from "./markdown.js";
 import { attachSlashMenu, renderBlockEditor } from "./blocks.js";
-import { openCommandPalette, type PaletteItem } from "./palette.js";
+import {
+  closeCommandPalette,
+  isCommandPaletteOpen,
+  openCommandPalette,
+  type PaletteItem,
+  type PalettePage,
+} from "./palette.js";
+import { closePopupMenu, openPopupMenu, type MenuEntry } from "./menu.js";
+import {
+  closeFindBar,
+  findNext,
+  findPrev,
+  initFindBar,
+  isFindBarOpen,
+  openFindBar,
+  refreshFindBar,
+} from "./find.js";
 import { showConfirm, showToast } from "./overlay.js";
 import {
   isSettingsOpen,
@@ -94,7 +110,6 @@ interface DomRefs {
   sourceEditor: HTMLTextAreaElement;
   btnSidebar: HTMLButtonElement;
   btnMenu: HTMLButtonElement;
-  menuDropdown: HTMLElement;
   statusState: HTMLElement;
   statusPath: HTMLElement;
   statusPosition: HTMLElement;
@@ -153,7 +168,6 @@ function initDom(): void {
     sourceEditor: requireElement<HTMLTextAreaElement>("source-editor"),
     btnSidebar: requireElement("btn-sidebar"),
     btnMenu: requireElement("btn-menu"),
-    menuDropdown: requireElement("menu-dropdown"),
     statusState: requireElement("status-state"),
     statusPath: requireElement("status-path"),
     statusPosition: requireElement("status-position"),
@@ -1870,38 +1884,99 @@ function buildMenuHtml(): string {
   return html;
 }
 
-function menuItems(): HTMLButtonElement[] {
-  return Array.from(dom.menuDropdown.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'));
-}
-
-function renderMenu(): void {
-  dom.menuDropdown.innerHTML = buildMenuHtml();
-  hydrateIcons(dom.menuDropdown);
-}
-
 function openMenu(): void {
   if (state.menuOpen) return;
   state.menuOpen = true;
-  renderMenu();
-  dom.menuDropdown.hidden = false;
   dom.btnMenu.setAttribute("aria-expanded", "true");
-  menuFocusIndex = 0;
-  window.setTimeout(() => {
-    if (!state.menuOpen) return;
-    const items = menuItems();
-    (items[menuFocusIndex] ?? items[0])?.focus({ preventScroll: true });
-  }, 0);
+
+  const theme = currentTheme();
+  const modes = theme?.modes ?? ["dark"];
+  const bothModes = modes.includes("dark") && modes.includes("light");
+  const targetMode = state.lastAppliedMode === "dark" ? "claro" : "escuro";
+  const modeIcon = state.lastAppliedMode === "dark" ? "sun" : "moon";
+
+  const items: MenuEntry[] = [
+    { label: "Paleta de comandos…", icon: "search", shortcut: "Ctrl+P", action: () => openPalette() },
+    { label: "Localizar…", icon: "search", shortcut: "Ctrl+F", action: () => openFindBar({ replace: false }) },
+    { label: "Localizar e substituir…", icon: "rename", shortcut: "Ctrl+H", action: () => openFindBar({ replace: true }) },
+    { type: "separator" },
+    {
+      label: "Modo Preview (Blocos)",
+      icon: "preview",
+      shortcut: "Ctrl+1",
+      role: "menuitemradio",
+      checked: state.viewMode === "preview",
+      action: () => setViewMode("preview"),
+    },
+    {
+      label: "Modo Fonte (Markdown)",
+      icon: "source",
+      shortcut: "Ctrl+2",
+      role: "menuitemradio",
+      checked: state.viewMode === "source",
+      action: () => setViewMode("source"),
+    },
+    {
+      label: "Modo Leitura",
+      icon: "reading",
+      shortcut: "Ctrl+3",
+      role: "menuitemradio",
+      checked: state.viewMode === "reading",
+      action: () => setViewMode("reading"),
+    },
+    {
+      label: "Mostrar sumário",
+      icon: "sidebar",
+      shortcut: "Ctrl+\\",
+      role: "menuitemcheckbox",
+      checked: state.sidebarOpen,
+      action: () => toggleSidebar(),
+    },
+    { type: "separator" },
+    { label: "Nova aba", icon: "new-file", shortcut: "Ctrl+N", action: () => newTab() },
+    { label: "Abrir…", icon: "open", shortcut: "Ctrl+O", action: () => void openFromDialog() },
+    { label: "Salvar", icon: "save", shortcut: "Ctrl+S", action: () => void saveActiveTab() },
+    { label: "Salvar como…", icon: "save-as", shortcut: "Ctrl+Shift+S", action: () => void saveActiveTab({ saveAs: true }) },
+    { label: "Fechar aba", icon: "close", shortcut: "Ctrl+W", action: () => { const t = activeTab(); if (t) void closeTab(t.id); } },
+    { type: "separator" },
+    {
+      label: "Auto-save",
+      icon: "save",
+      role: "menuitemcheckbox",
+      checked: Boolean(state.settings.autoSave),
+      action: () => {
+        const next = !state.settings.autoSave;
+        void updateSettings({ autoSave: next })
+          .then(() => showToast(next ? "Auto-save ligado." : "Auto-save desligado.", "info"))
+          .catch(toastError);
+      },
+    },
+    {
+      label: `Alternar para modo ${targetMode}`,
+      icon: modeIcon,
+      disabled: !bothModes,
+      action: () => void toggleMode().catch(toastError),
+    },
+    { label: "Configurações…", icon: "settings", shortcut: "Ctrl+,", action: () => openSettings() },
+  ];
+
+  openPopupMenu({
+    anchor: dom.btnMenu,
+    align: "right",
+    label: "Menu do aplicativo",
+    className: "hamburger-dropdown",
+    returnFocusTo: dom.btnMenu,
+    items,
+    onClose: () => {
+      state.menuOpen = false;
+      dom.btnMenu.setAttribute("aria-expanded", "false");
+    },
+  });
 }
 
 function closeMenu(refocusButton = false): void {
-  if (!state.menuOpen) {
-    dom.menuDropdown.hidden = true;
-    return;
-  }
-  state.menuOpen = false;
-  dom.menuDropdown.hidden = true;
-  dom.btnMenu.setAttribute("aria-expanded", "false");
-  if (refocusButton) dom.btnMenu.focus({ preventScroll: true });
+  if (!state.menuOpen) return;
+  closePopupMenu(refocusButton);
 }
 
 function toggleMenu(): void {
@@ -2239,26 +2314,235 @@ function handleViewButtonKeydown(event: KeyboardEvent): void {
   dom.app.querySelector<HTMLButtonElement>(`.view-btn[data-view="${next}"]`)?.focus({ preventScroll: true });
 }
 
+function previewAppearancePatch(patch: Partial<Settings>): void {
+  const previewSettings: Settings = { ...state.settings, ...patch };
+  void applyAppearance(state.themes, state.iconPacks, state.fonts, previewSettings).catch(() => undefined);
+}
+
+function revertAppearancePreview(): void {
+  void applyAppearance(state.themes, state.iconPacks, state.fonts, state.settings).catch(() => undefined);
+}
+
 function openPalette(): void {
+  const tab = activeTab();
+  const buildThemePage = (): PalettePage => ({
+    title: "Trocar tema",
+    placeholder: "Escolha um tema (preview ao vivo)…",
+    onCancel: revertAppearancePreview,
+    items: state.themes.map((theme) => {
+      const supportedModes = theme.modes ?? ["dark"];
+      const bothModes = supportedModes.includes("dark") && supportedModes.includes("light");
+      const targetMode =
+        state.settings.mode === "system" && bothModes
+          ? "system"
+          : supportedModes.includes(state.settings.mode)
+            ? state.settings.mode
+            : theme.defaultMode;
+      return {
+        id: `theme:${theme.id}`,
+        label: theme.name,
+        group: "Tema",
+        keywords: `${theme.id} ${theme.description ?? ""}`,
+        badge: theme.builtin ? "Interno" : "Importado",
+        active: theme.id === state.settings.theme,
+        onPreview: () => previewAppearancePatch({ theme: theme.id, mode: targetMode }),
+        action: () => void updateSettings({ theme: theme.id, mode: targetMode }).catch(toastError),
+      };
+    }),
+  });
+
+  const buildIconPackPage = (): PalettePage => {
+    const packs = [
+      { id: "auto", label: "Automático (segue o tema)", badge: "Padrão" },
+      { id: "sketch", label: "Graphite Sketch", badge: "Interno" },
+      { id: "fluent", label: "Fluent", badge: "Interno" },
+      ...state.iconPacks.map((p) => ({ id: p.id, label: p.name, badge: "Importado" })),
+    ];
+    return {
+      title: "Trocar pacote de ícones",
+      placeholder: "Escolha um pacote de ícones (preview ao vivo)…",
+      onCancel: revertAppearancePreview,
+      items: packs.map((p) => ({
+        id: `pack:${p.id}`,
+        label: p.label,
+        group: "Ícones",
+        badge: p.badge,
+        active: state.settings.iconPack === p.id,
+        onPreview: () => previewAppearancePatch({ iconPack: p.id }),
+        action: () => void updateSettings({ iconPack: p.id }).catch(toastError),
+      })),
+    };
+  };
+
+  const buildUiFontPage = (): PalettePage => {
+    const opts = [
+      { id: "", label: "Padrão do tema", badge: "Tema" },
+      ...BUILTIN_FONTS.filter((f) => f.id !== "" && (f.kind === "ui" || f.kind === "both")).map((f) => ({
+        id: f.id,
+        label: f.name,
+        badge: f.hint,
+      })),
+      ...state.fonts.map((f) => ({ id: `custom:${f.id}`, label: f.name, badge: "Custom" })),
+    ];
+    return {
+      title: "Fonte da interface",
+      placeholder: "Escolha a fonte da interface (preview ao vivo)…",
+      onCancel: revertAppearancePreview,
+      items: opts.map((f) => ({
+        id: `font-ui:${f.id || "default"}`,
+        label: f.label,
+        group: "Tipografia",
+        badge: f.badge,
+        active: state.settings.fontUi === f.id,
+        onPreview: () => previewAppearancePatch({ fontUi: f.id }),
+        action: () => void updateSettings({ fontUi: f.id }).catch(toastError),
+      })),
+    };
+  };
+
+  const buildMonoFontPage = (): PalettePage => {
+    const cur = state.settings.fontMono === "jetbrains-mono" ? "" : state.settings.fontMono;
+    const opts = [
+      { id: "", label: "JetBrains Mono", badge: "Padrão" },
+      ...BUILTIN_FONTS.filter((f) => f.kind === "mono" && f.id !== "jetbrains-mono").map((f) => ({
+        id: f.id,
+        label: f.name,
+        badge: f.hint,
+      })),
+      ...state.fonts.map((f) => ({ id: `custom:${f.id}`, label: f.name, badge: "Custom" })),
+    ];
+    return {
+      title: "Fonte do editor e código",
+      placeholder: "Escolha a fonte monoespaçada (preview ao vivo)…",
+      onCancel: revertAppearancePreview,
+      items: opts.map((f) => ({
+        id: `font-mono:${f.id || "default"}`,
+        label: f.label,
+        group: "Tipografia",
+        badge: f.badge,
+        active: cur === f.id,
+        onPreview: () => previewAppearancePatch({ fontMono: f.id }),
+        action: () => void updateSettings({ fontMono: f.id }).catch(toastError),
+      })),
+    };
+  };
+
+  const buildOutlinePage = (): PalettePage => ({
+    title: "Ir para título",
+    placeholder: "Filtrar títulos do documento…",
+    items: (tab?.outline ?? []).map((item, idx) => ({
+      id: `heading:${idx}:${item.id}`,
+      label: item.text,
+      group: "Sumário",
+      badge: `H${item.level}`,
+      action: () => {
+        if (state.viewMode === "source") {
+          setViewMode("preview", false);
+        }
+        window.setTimeout(() => {
+          const el = dom.previewArticle.querySelector<HTMLElement>(`[id="${CSS.escape(item.id)}"]`);
+          el?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        }, 30);
+      },
+    })),
+  });
+
+  const buildFolderFilesPage = (): PalettePage => ({
+    title: "Abrir arquivo da pasta",
+    placeholder: "Filtrar arquivos Markdown…",
+    items: state.folderFiles.map((f) => ({
+      id: `file:${f.path}`,
+      label: f.name,
+      group: "Pasta",
+      keywords: f.path,
+      action: () => void openPath(f.path),
+    })),
+  });
+
   const items: PaletteItem[] = [
+    { id: "find", label: "Localizar…", group: "Editar", shortcut: "Ctrl+F", keywords: "buscar search find", action: () => openFindBar({ replace: false }) },
+    { id: "replace", label: "Localizar e substituir…", group: "Editar", shortcut: "Ctrl+H", keywords: "replace trocar", action: () => openFindBar({ replace: true }) },
+    { id: "switch-theme", label: "Trocar tema…", group: "Tema", keywords: "theme aparencia graphite fluent cores", children: buildThemePage },
+    { id: "switch-icons", label: "Trocar pacote de ícones…", group: "Tema", keywords: "icons sketch fluent", children: buildIconPackPage },
+    { id: "switch-font-ui", label: "Trocar fonte da interface…", group: "Tipografia", keywords: "font letra ui", children: buildUiFontPage },
+    { id: "switch-font-mono", label: "Trocar fonte de código…", group: "Tipografia", keywords: "font mono code", children: buildMonoFontPage },
+    ...((tab?.outline.length ?? 0) > 0
+      ? [{ id: "jump-heading", label: "Ir para título…", group: "Sumário", keywords: "# heading outline secao", children: buildOutlinePage }]
+      : []),
+    ...(state.folderFiles.length > 0
+      ? [{ id: "quick-open-folder", label: "Abrir arquivo da pasta…", group: "Arquivo", keywords: "quick switcher nota", children: buildFolderFilesPage }]
+      : []),
     { id: "new", label: "Nova nota", group: "Arquivo", shortcut: "Ctrl+N", action: () => newTab() },
     { id: "open", label: "Abrir arquivo…", group: "Arquivo", shortcut: "Ctrl+O", action: () => void openFromDialog() },
     { id: "save", label: "Salvar", group: "Arquivo", shortcut: "Ctrl+S", action: () => void saveActiveTab() },
     { id: "save-as", label: "Salvar como…", group: "Arquivo", shortcut: "Ctrl+Shift+S", action: () => void saveActiveTab({ saveAs: true }) },
-    { id: "preview", label: "Modo Preview (Blocos)", group: "Exibir", shortcut: "Ctrl+1", action: () => setViewMode("preview") },
-    { id: "source", label: "Modo Fonte (Markdown)", group: "Exibir", shortcut: "Ctrl+2", action: () => setViewMode("source") },
-    { id: "reading", label: "Modo Leitura", group: "Exibir", shortcut: "Ctrl+3", action: () => setViewMode("reading") },
-    { id: "sidebar", label: state.sidebarOpen ? "Recolher barra lateral" : "Expandir barra lateral", group: "Exibir", shortcut: "Ctrl+\\", action: () => toggleSidebar() },
+    { id: "close-tab", label: "Fechar aba", group: "Arquivo", shortcut: "Ctrl+W", action: () => { if (tab) void closeTab(tab.id); } },
+    {
+      id: "rename",
+      label: "Renomear arquivo",
+      group: "Arquivo",
+      action: () => {
+        if (state.settings.inlineTitle && !dom.docHeader.hidden) {
+          dom.docTitle.focus();
+        } else {
+          void saveActiveTab({ saveAs: true });
+        }
+      },
+    },
+    ...(tab?.path
+      ? [
+          {
+            id: "copy-path",
+            label: "Copiar caminho do arquivo",
+            group: "Arquivo",
+            action: () => {
+              void navigator.clipboard?.writeText(tab.path);
+              showToast("Caminho copiado.", "info");
+            },
+          },
+        ]
+      : []),
+    { id: "undo", label: "Desfazer", group: "Editar", shortcut: "Ctrl+Z", action: () => undoActiveTab() },
+    { id: "redo", label: "Refazer", group: "Editar", shortcut: "Ctrl+Y", action: () => redoActiveTab() },
+    { id: "preview", label: "Modo Preview (Blocos)", group: "Exibir", shortcut: "Ctrl+1", active: state.viewMode === "preview", action: () => setViewMode("preview") },
+    { id: "source", label: "Modo Fonte (Markdown)", group: "Exibir", shortcut: "Ctrl+2", active: state.viewMode === "source", action: () => setViewMode("source") },
+    { id: "reading", label: "Modo Leitura", group: "Exibir", shortcut: "Ctrl+3", active: state.viewMode === "reading", action: () => setViewMode("reading") },
+    { id: "sidebar", label: state.sidebarOpen ? "Recolher sumário" : "Expandir sumário", group: "Exibir", shortcut: "Ctrl+\\", action: () => toggleSidebar() },
     { id: "mode", label: "Alternar modo claro / escuro", group: "Tema", action: () => void toggleMode().catch(toastError) },
-    { id: "mode-system", label: "Modo: Sistema", group: "Tema", action: () => void updateSettings({ mode: "system" }).catch(toastError) },
-    { id: "mode-light", label: "Modo: Claro", group: "Tema", action: () => void updateSettings({ mode: "light" }).catch(toastError) },
-    { id: "mode-dark", label: "Modo: Escuro", group: "Tema", action: () => void updateSettings({ mode: "dark" }).catch(toastError) },
+    { id: "mode-system", label: "Modo: Sistema", group: "Tema", active: state.settings.mode === "system", action: () => void updateSettings({ mode: "system" }).catch(toastError) },
+    { id: "mode-light", label: "Modo: Claro", group: "Tema", active: state.settings.mode === "light", action: () => void updateSettings({ mode: "light" }).catch(toastError) },
+    { id: "mode-dark", label: "Modo: Escuro", group: "Tema", active: state.settings.mode === "dark", action: () => void updateSettings({ mode: "dark" }).catch(toastError) },
+    {
+      id: "toggle-auto-save",
+      label: "Alternar Auto-save",
+      group: "Editor",
+      active: Boolean(state.settings.autoSave),
+      action: () => void updateSettings({ autoSave: !state.settings.autoSave }).catch(toastError),
+    },
+    {
+      id: "toggle-inline-title",
+      label: "Alternar título editável",
+      group: "Editor",
+      active: Boolean(state.settings.inlineTitle),
+      action: () => void updateSettings({ inlineTitle: !state.settings.inlineTitle }).catch(toastError),
+    },
+    {
+      id: "toggle-ligatures",
+      label: "Alternar ligaduras tipográficas",
+      group: "Tipografia",
+      active: Boolean(state.settings.ligatures),
+      action: () => void updateSettings({ ligatures: !state.settings.ligatures }).catch(toastError),
+    },
+    { id: "import-theme", label: "Importar tema (.zip)…", group: "Tema", action: () => void importTheme().catch(toastError) },
+    { id: "import-icon-pack", label: "Importar pacote de ícones (.zip)…", group: "Tema", action: () => void importIconPack().catch(toastError) },
+    { id: "import-font", label: "Importar fonte…", group: "Tipografia", action: () => void importFont().catch(toastError) },
     { id: "settings", label: "Abrir Configurações…", group: "App", shortcut: "Ctrl+,", action: () => openSettings() },
-    ...state.tabs.map((tab) => ({
-      id: `tab:${tab.id}`,
-      label: tab.title || "Sem título",
+    ...state.tabs.map((t) => ({
+      id: `tab:${t.id}`,
+      label: t.title || "Sem título",
       group: "Aba",
-      action: () => activateTab(tab.id),
+      active: t.id === state.activeId,
+      action: () => activateTab(t.id),
     })),
   ];
   openCommandPalette(items);
@@ -2266,13 +2550,37 @@ function openPalette(): void {
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
-  if (document.querySelector(".modal-backdrop")) return;
   const modifier = event.ctrlKey || event.metaKey;
+
+  // Allow Ctrl+P / Ctrl+K to toggle-close the command palette when already open
+  if (isCommandPaletteOpen() && modifier && !event.altKey) {
+    const k = event.key.toLowerCase();
+    if (k === "p" || (k === "k" && !event.shiftKey)) {
+      event.preventDefault();
+      closeCommandPalette({ restoreFocus: true, committed: false });
+      return;
+    }
+  }
+
+  if (document.querySelector(".modal-backdrop")) return;
+
+  if (event.key === "F3") {
+    event.preventDefault();
+    if (event.shiftKey) findPrev();
+    else findNext();
+    return;
+  }
 
   if (event.key === "Escape") {
     if (state.menuOpen) {
       event.preventDefault();
       closeMenu(true);
+      return;
+    }
+    if (isFindBarOpen()) {
+      event.preventDefault();
+      closeFindBar();
+      return;
     }
     return;
   }
@@ -2286,6 +2594,17 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     if (state.menuOpen) closeMenu(false);
   };
+
+  if (key === "f" && !event.shiftKey) {
+    consume();
+    openFindBar({ replace: false });
+    return;
+  }
+  if (key === "h" && !event.shiftKey) {
+    consume();
+    openFindBar({ replace: true });
+    return;
+  }
 
   if (key === "z" || (key === "y" && !event.shiftKey)) {
     const activeEl = document.activeElement as HTMLElement | null;
@@ -2418,16 +2737,6 @@ function wireEvents(): void {
   });
 
   dom.previewArticle.addEventListener("click", handlePreviewClick);
-
-  dom.menuDropdown.addEventListener("click", handleMenuClick);
-  dom.menuDropdown.addEventListener("keydown", handleMenuKeydown);
-  document.addEventListener("pointerdown", (event) => {
-    if (!state.menuOpen) return;
-    const target = event.target as Node | null;
-    if (!target) return;
-    if (dom.menuDropdown.contains(target) || dom.btnMenu.contains(target)) return;
-    closeMenu(false);
-  });
 
   window.addEventListener("keydown", handleGlobalKeydown);
   // Prevent the WebView from navigating to files dropped onto the window.
@@ -2606,6 +2915,36 @@ async function boot(): Promise<void> {
 
     renderAll();
     wireEvents();
+    initFindBar({
+      getViewMode: () => state.viewMode,
+      getContent: () => activeTab()?.content ?? "",
+      getSourceEditor: () => dom.sourceEditor,
+      getPreviewArticle: () => dom.previewArticle,
+      getEditorArea: () => dom.editorArea,
+      applyPreviewReplace: (nextContent: string) => {
+        const tab = activeTab();
+        if (!tab || tab.content === nextContent) return;
+        const prevScroll = dom.editorArea.scrollTop;
+        pushUndoSnapshot(tab, tab.content);
+        tab.content = nextContent;
+        tab.dirty = tab.hasBaseline ? tab.content !== tab.savedContent : tab.content.length > 0;
+        dom.sourceEditor.value = nextContent;
+        previewKey = "";
+        void renderPreview(true).then(() => {
+          dom.editorArea.scrollTop = prevScroll;
+          refreshFindBar();
+        });
+        updateStatus();
+        scheduleAutoSave(tab);
+      },
+      pushSourceUndo: (prevContent: string) => {
+        const tab = activeTab();
+        if (tab) pushUndoSnapshot(tab, prevContent);
+      },
+      onSourceReplaced: () => {
+        handleSourceInput();
+      },
+    });
     hideBootScreen();
     void loadFolderFiles();
     scheduleSessionSave(1800);

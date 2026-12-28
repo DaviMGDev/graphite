@@ -1,4 +1,5 @@
 import { parseFrontmatter, renderFrontmatterCardHtml, renderMarkdown, renderMermaidIn } from "./markdown.js";
+import { closePopupMenu, openPopupMenu } from "./menu.js";
 
 export interface BlockItem {
   id: string;
@@ -63,6 +64,22 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   },
   { id: "quote", label: "Citação", hint: "> texto", insert: "> " },
   { id: "callout", label: "Callout", hint: "> [!NOTE]", insert: "> [!NOTE]\n> " },
+  {
+    id: "frontmatter",
+    label: "Frontmatter (YAML)",
+    hint: "---",
+    insert: "---\ntitle: \ntags: []\n---\n",
+    cursorOffset: -13,
+  },
+  { id: "link", label: "Link", hint: "[texto](url)", insert: "[texto](https://)", cursorOffset: -1 },
+  { id: "image", label: "Imagem", hint: "![desc](url)", insert: "![descrição](url)", cursorOffset: -1 },
+  { id: "wikilink", label: "Wikilink", hint: "[[nota]]", insert: "[[]]", cursorOffset: -2 },
+  {
+    id: "details",
+    label: "Detalhes (dobrável)",
+    hint: "<details>",
+    insert: "<details>\n<summary>Título</summary>\n\nConteúdo\n\n</details>",
+  },
   { id: "hr", label: "Divisor", hint: "---", insert: "---" },
 ];
 
@@ -214,7 +231,7 @@ interface ParsedTable {
   rows: string[][];
 }
 
-function parseMarkdownTable(raw: string): ParsedTable | null {
+export function parseMarkdownTable(raw: string): ParsedTable | null {
   const lines = raw
     .trim()
     .split("\n")
@@ -247,7 +264,7 @@ function sanitizeCellForMd(cell: string): string {
   return cell.replace(/\r?\n/g, "<br>").replace(/\|/g, "\\|");
 }
 
-function serializeMarkdownTable(t: ParsedTable): string {
+export function serializeMarkdownTable(t: ParsedTable): string {
   const alignCell = (a: "left" | "center" | "right"): string =>
     a === "center" ? ":---:" : a === "right" ? "---:" : "---";
   const fmt = (cells: string[]): string => `| ${cells.map(sanitizeCellForMd).join(" | ")} |`;
@@ -274,19 +291,93 @@ export function closeSlashMenu(): void {
   }
 }
 
+function foldText(str: string): string {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+let slashMirrorEl: HTMLDivElement | null = null;
+function getTextareaCaretViewportCoords(textarea: HTMLTextAreaElement, pos: number): { x: number; y: number; lineHeight: number } {
+  if (!slashMirrorEl) {
+    slashMirrorEl = document.createElement("div");
+    slashMirrorEl.style.position = "fixed";
+    slashMirrorEl.style.top = "-99999px";
+    slashMirrorEl.style.left = "-99999px";
+    slashMirrorEl.style.visibility = "hidden";
+    slashMirrorEl.style.pointerEvents = "none";
+    slashMirrorEl.style.whiteSpace = "pre-wrap";
+    slashMirrorEl.style.wordWrap = "break-word";
+    slashMirrorEl.style.overflow = "hidden";
+    document.body.appendChild(slashMirrorEl);
+  }
+  const cs = window.getComputedStyle(textarea);
+  slashMirrorEl.style.width = `${textarea.clientWidth}px`;
+  slashMirrorEl.style.fontFamily = cs.fontFamily;
+  slashMirrorEl.style.fontSize = cs.fontSize;
+  slashMirrorEl.style.fontWeight = cs.fontWeight;
+  slashMirrorEl.style.lineHeight = cs.lineHeight;
+  slashMirrorEl.style.letterSpacing = cs.letterSpacing;
+  slashMirrorEl.style.padding = cs.padding;
+  slashMirrorEl.style.border = cs.border;
+  slashMirrorEl.style.boxSizing = cs.boxSizing;
+
+  slashMirrorEl.textContent = textarea.value.slice(0, pos);
+  const marker = document.createElement("span");
+  marker.textContent = "\u200b";
+  slashMirrorEl.appendChild(marker);
+
+  const rect = textarea.getBoundingClientRect();
+  const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4 || 20;
+  return {
+    x: rect.left + marker.offsetLeft - textarea.scrollLeft,
+    y: rect.top + marker.offsetTop - textarea.scrollTop,
+    lineHeight,
+  };
+}
+
 export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: SlashCommand) => void): () => void {
   let selectedIdx = 0;
   let queryStart = -1;
   let filtered: SlashCommand[] = [];
+  let lastPointerIdx = -1;
+
+  const positionMenu = (): void => {
+    if (!activeSlashEl) return;
+    const caret = getTextareaCaretViewportCoords(textarea, Math.max(0, queryStart >= 0 ? queryStart : textarea.selectionStart));
+    const menuWidth = activeSlashEl.offsetWidth || 248;
+    const menuHeight = Math.min(290, activeSlashEl.scrollHeight || 240);
+    let top = caret.y + caret.lineHeight + 4;
+    if (top + menuHeight > window.innerHeight - 8 && caret.y - menuHeight - 4 >= 8) {
+      top = caret.y - menuHeight - 4;
+    }
+    top = Math.min(window.innerHeight - menuHeight - 8, Math.max(8, top));
+    const left = Math.min(window.innerWidth - menuWidth - 12, Math.max(12, caret.x));
+    activeSlashEl.style.top = `${Math.round(top)}px`;
+    activeSlashEl.style.left = `${Math.round(left)}px`;
+  };
+
+  const syncActiveVisual = (): void => {
+    if (!activeSlashEl) return;
+    activeSlashEl.querySelectorAll<HTMLButtonElement>(".slash-item").forEach((btn, i) => {
+      const isAct = i === selectedIdx;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", String(isAct));
+      if (isAct) {
+        textarea.setAttribute("aria-activedescendant", btn.id);
+        btn.scrollIntoView({ block: "nearest" });
+      }
+    });
+  };
 
   const renderMenu = (query: string): void => {
+    const q = foldText(query);
     filtered = SLASH_COMMANDS.filter(
       (cmd) =>
-        cmd.label.toLowerCase().includes(query.toLowerCase()) ||
-        cmd.id.toLowerCase().includes(query.toLowerCase()) ||
-        cmd.hint.toLowerCase().includes(query.toLowerCase()),
+        foldText(cmd.label).includes(q) ||
+        foldText(cmd.id).includes(q) ||
+        foldText(cmd.hint).includes(q),
     );
     if (filtered.length === 0) {
+      textarea.removeAttribute("aria-activedescendant");
       closeSlashMenu();
       return;
     }
@@ -294,18 +385,29 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
     if (!activeSlashEl) {
       activeSlashEl = document.createElement("div");
       activeSlashEl.className = "slash-menu";
+      activeSlashEl.id = "slash-menu-list";
       activeSlashEl.setAttribute("role", "listbox");
       document.body.appendChild(activeSlashEl);
-      const rect = textarea.getBoundingClientRect();
-      const top = Math.min(window.innerHeight - 300, Math.max(48, rect.bottom + 6));
-      const left = Math.min(window.innerWidth - 270, Math.max(16, rect.left + 8));
-      activeSlashEl.style.top = `${top}px`;
-      activeSlashEl.style.left = `${left}px`;
+      activeSlashEl.addEventListener("pointermove", (e) => {
+        const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".slash-item");
+        if (!btn) return;
+        const idx = Number(btn.dataset.slashIdx);
+        if (idx !== lastPointerIdx && idx >= 0 && idx < filtered.length) {
+          lastPointerIdx = idx;
+          if (idx !== selectedIdx) {
+            selectedIdx = idx;
+            syncActiveVisual();
+          }
+        }
+      });
+      activeSlashCleanup = () => {
+        textarea.removeAttribute("aria-activedescendant");
+      };
     }
     activeSlashEl.innerHTML = filtered
       .map(
         (cmd, i) =>
-          `<button type="button" class="slash-item${i === selectedIdx ? " active" : ""}" data-slash-idx="${i}" role="option" aria-selected="${i === selectedIdx}">
+          `<button type="button" id="slash-opt-${i}" class="slash-item${i === selectedIdx ? " active" : ""}" data-slash-idx="${i}" role="option" aria-selected="${i === selectedIdx}">
             <span class="slash-label">${cmd.label}</span>
             <span class="slash-hint">${cmd.hint}</span>
           </button>`,
@@ -318,7 +420,8 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
         applyCommand(filtered[idx]);
       });
     });
-    activeSlashEl.querySelector<HTMLElement>(".slash-item.active")?.scrollIntoView({ block: "nearest" });
+    positionMenu();
+    syncActiveVisual();
   };
 
   const applyCommand = (cmd: SlashCommand | undefined): void => {
@@ -331,6 +434,7 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
     textarea.setSelectionRange(nextPos, nextPos);
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     queryStart = -1;
+    textarea.removeAttribute("aria-activedescendant");
     closeSlashMenu();
     onInsert?.(cmd);
   };
@@ -338,15 +442,17 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
   const onInput = (): void => {
     const pos = textarea.selectionStart;
     const textBefore = textarea.value.slice(0, pos);
-    const match = /(?:^|\n|\s)(\/[a-zA-Z0-9]*)$/.exec(textBefore);
+    const match = /(?:^|\n|\s)(\/[\p{L}\p{N}_-]*)$/u.exec(textBefore);
     if (match) {
       const token = match[1];
       queryStart = pos - token.length;
       const query = token.slice(1);
       selectedIdx = 0;
+      lastPointerIdx = -1;
       renderMenu(query);
     } else if (activeSlashEl) {
       queryStart = -1;
+      textarea.removeAttribute("aria-activedescendant");
       closeSlashMenu();
     }
   };
@@ -357,12 +463,12 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
       e.preventDefault();
       e.stopPropagation();
       selectedIdx = (selectedIdx + 1) % filtered.length;
-      renderMenu(textarea.value.slice(queryStart + 1, textarea.selectionStart));
+      syncActiveVisual();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       e.stopPropagation();
       selectedIdx = (selectedIdx - 1 + filtered.length) % filtered.length;
-      renderMenu(textarea.value.slice(queryStart + 1, textarea.selectionStart));
+      syncActiveVisual();
     } else if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
       e.stopPropagation();
@@ -371,13 +477,17 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
       e.preventDefault();
       e.stopPropagation();
       queryStart = -1;
+      textarea.removeAttribute("aria-activedescendant");
       closeSlashMenu();
     }
   };
 
   const onBlur = (): void => {
     window.setTimeout(() => {
-      if (document.activeElement !== textarea) closeSlashMenu();
+      if (document.activeElement !== textarea) {
+        textarea.removeAttribute("aria-activedescendant");
+        closeSlashMenu();
+      }
     }, 80);
   };
 
@@ -392,59 +502,10 @@ export function attachSlashMenu(textarea: HTMLTextAreaElement, onInsert?: (cmd: 
   };
 }
 
-// ---------- Table Context Menu (portaled to body) ----------
+// ---------- Table Context Menu (delegates to unified menu.ts) ----------
 
-let activeCtxMenu: HTMLElement | null = null;
 function closeContextMenu(): void {
-  if (activeCtxMenu) {
-    activeCtxMenu.remove();
-    activeCtxMenu = null;
-  }
-}
-
-interface CtxMenuItem {
-  label?: string;
-  sep?: boolean;
-  action?: () => void;
-  disabled?: boolean;
-}
-
-function showContextMenu(x: number, y: number, items: CtxMenuItem[]): void {
-  closeContextMenu();
-  const menu = document.createElement("div");
-  menu.className = "dropdown-menu table-ctx-menu";
-  menu.style.position = "fixed";
-  menu.style.zIndex = "400";
-  menu.style.minWidth = "220px";
-  menu.style.width = "max-content";
-  menu.style.maxHeight = "calc(100vh - 16px)";
-  menu.style.overflowY = "auto";
-  for (const item of items) {
-    if (item.sep) {
-      const sep = document.createElement("div");
-      sep.className = "menu-sep";
-      sep.setAttribute("role", "separator");
-      menu.appendChild(sep);
-      continue;
-    }
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "menu-item";
-    btn.disabled = Boolean(item.disabled);
-    btn.textContent = item.label ?? "";
-    btn.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closeContextMenu();
-      item.action?.();
-    });
-    menu.appendChild(btn);
-  }
-  document.body.appendChild(menu);
-  const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(window.innerWidth - rect.width - 8, Math.max(8, x))}px`;
-  menu.style.top = `${Math.min(window.innerHeight - rect.height - 8, Math.max(8, y))}px`;
-  activeCtxMenu = menu;
+  closePopupMenu(false);
 }
 
 // ---------- Interactive Block Editor ----------
@@ -1087,7 +1148,8 @@ export async function renderBlockEditor(opts: BlockEditorOptions): Promise<void>
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (activeCtxMenu && e.target instanceof Node && activeCtxMenu.contains(e.target)) return;
+      const target = e.target as Element | null;
+      if (target?.closest(".dropdown-menu")) return;
       closeContextMenu();
     },
     { signal },
@@ -1232,135 +1294,219 @@ function createSpreadsheetTable(
     const rowCount = hasBodyRows ? bodyEnd - bodyStart + 1 : 0;
     const colCount = range.cMax - range.cMin + 1;
 
-    showContextMenu(e.clientX, e.clientY, [
-      {
-        label: "Mover linha para cima",
-        disabled: !hasBodyRows || bodyStart <= 0,
-        action: () => {
-          const slice = parsed.rows.splice(bodyStart, rowCount);
-          parsed.rows.splice(bodyStart - 1, 0, ...slice);
-          onStructureChange();
+    const colAlign = parsed.aligns[range.cMin] ?? "left";
+    openPopupMenu({
+      x: e.clientX,
+      y: e.clientY,
+      label: "Menu da tabela",
+      className: "table-ctx-menu",
+      returnFocusTo: outer,
+      items: [
+        {
+          label: "Copiar",
+          shortcut: "Ctrl+C",
+          icon: "copy",
+          action: () => {
+            const lines: string[] = [];
+            for (let ri = range.rMin; ri <= range.rMax; ri++) {
+              const vals: string[] = [];
+              for (let ci = range.cMin; ci <= range.cMax; ci++) {
+                vals.push(ri === 0 ? (parsed.headers[ci] ?? "") : (parsed.rows[ri - 1]?.[ci] ?? ""));
+              }
+              lines.push(vals.join("\t"));
+            }
+            void navigator.clipboard?.writeText(lines.join("\n"));
+          },
         },
-      },
-      {
-        label: "Mover linha para baixo",
-        disabled: !hasBodyRows || bodyEnd >= parsed.rows.length - 1,
-        action: () => {
-          const slice = parsed.rows.splice(bodyStart, rowCount);
-          parsed.rows.splice(bodyStart + 1, 0, ...slice);
-          onStructureChange();
+        {
+          label: "Colar",
+          shortcut: "Ctrl+V",
+          action: () => {
+            void navigator.clipboard?.readText().then((tsv) => {
+              if (!tsv) return;
+              const matrix = tsv.replace(/\r\n/g, "\n").split("\n").map((line) => line.split("\t"));
+              while (parsed.headers.length < range.cMin + matrix[0].length) {
+                parsed.headers.push("Coluna");
+                parsed.aligns.push("left");
+                parsed.rows.forEach((row) => row.push(""));
+              }
+              while (totalRows() < range.rMin + matrix.length) {
+                parsed.rows.push(parsed.headers.map(() => ""));
+              }
+              matrix.forEach((rowVals, dr) => {
+                rowVals.forEach((val, dc) => {
+                  const rr = range.rMin + dr;
+                  const cc = range.cMin + dc;
+                  if (rr === 0) parsed.headers[cc] = val;
+                  else if (parsed.rows[rr - 1]) parsed.rows[rr - 1][cc] = val;
+                });
+              });
+              onStructureChange();
+            });
+          },
         },
-      },
-      {
-        label: "Mover coluna para a esquerda",
-        disabled: range.cMin <= 0,
-        action: () => {
-          const hs = parsed.headers.splice(range.cMin, colCount);
-          parsed.headers.splice(range.cMin - 1, 0, ...hs);
-          const as = parsed.aligns.splice(range.cMin, colCount);
-          parsed.aligns.splice(range.cMin - 1, 0, ...as);
-          parsed.rows.forEach((row) => {
-            const cs = row.splice(range.cMin, colCount);
-            row.splice(range.cMin - 1, 0, ...cs);
-          });
-          onStructureChange();
+        {
+          label: "Limpar células",
+          shortcut: "Del",
+          action: () => {
+            for (let ri = range.rMin; ri <= range.rMax; ri++) {
+              for (let ci = range.cMin; ci <= range.cMax; ci++) {
+                if (ri === 0) parsed.headers[ci] = "";
+                else if (parsed.rows[ri - 1]) parsed.rows[ri - 1][ci] = "";
+              }
+            }
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Mover coluna para a direita",
-        disabled: range.cMax >= totalCols() - 1,
-        action: () => {
-          const hs = parsed.headers.splice(range.cMin, colCount);
-          parsed.headers.splice(range.cMin + 1, 0, ...hs);
-          const as = parsed.aligns.splice(range.cMin, colCount);
-          parsed.aligns.splice(range.cMin + 1, 0, ...as);
-          parsed.rows.forEach((row) => {
-            const cs = row.splice(range.cMin, colCount);
-            row.splice(range.cMin + 1, 0, ...cs);
-          });
-          onStructureChange();
+        { type: "separator" },
+        {
+          label: "Mover linha para cima",
+          disabled: !hasBodyRows || bodyStart <= 0,
+          action: () => {
+            const slice = parsed.rows.splice(bodyStart, rowCount);
+            parsed.rows.splice(bodyStart - 1, 0, ...slice);
+            onStructureChange();
+          },
         },
-      },
-      { sep: true },
-      {
-        label: "Inserir linha acima",
-        disabled: range.rMin === 0,
-        action: () => {
-          parsed.rows.splice(bodyStart, 0, parsed.headers.map(() => ""));
-          onStructureChange();
+        {
+          label: "Mover linha para baixo",
+          disabled: !hasBodyRows || bodyEnd >= parsed.rows.length - 1,
+          action: () => {
+            const slice = parsed.rows.splice(bodyStart, rowCount);
+            parsed.rows.splice(bodyStart + 1, 0, ...slice);
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Inserir linha abaixo",
-        action: () => {
-          parsed.rows.splice(range.rMax === 0 ? 0 : range.rMax, 0, parsed.headers.map(() => ""));
-          onStructureChange();
+        {
+          label: "Mover coluna para a esquerda",
+          disabled: range.cMin <= 0,
+          action: () => {
+            const hs = parsed.headers.splice(range.cMin, colCount);
+            parsed.headers.splice(range.cMin - 1, 0, ...hs);
+            const as = parsed.aligns.splice(range.cMin, colCount);
+            parsed.aligns.splice(range.cMin - 1, 0, ...as);
+            parsed.rows.forEach((row) => {
+              const cs = row.splice(range.cMin, colCount);
+              row.splice(range.cMin - 1, 0, ...cs);
+            });
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Inserir coluna à esquerda",
-        action: () => {
-          parsed.headers.splice(range.cMin, 0, "Coluna");
-          parsed.aligns.splice(range.cMin, 0, "left");
-          parsed.rows.forEach((row) => row.splice(range.cMin, 0, ""));
-          onStructureChange();
+        {
+          label: "Mover coluna para a direita",
+          disabled: range.cMax >= totalCols() - 1,
+          action: () => {
+            const hs = parsed.headers.splice(range.cMin, colCount);
+            parsed.headers.splice(range.cMin + 1, 0, ...hs);
+            const as = parsed.aligns.splice(range.cMin, colCount);
+            parsed.aligns.splice(range.cMin + 1, 0, ...as);
+            parsed.rows.forEach((row) => {
+              const cs = row.splice(range.cMin, colCount);
+              row.splice(range.cMin + 1, 0, ...cs);
+            });
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Inserir coluna à direita",
-        action: () => {
-          parsed.headers.splice(range.cMax + 1, 0, "Coluna");
-          parsed.aligns.splice(range.cMax + 1, 0, "left");
-          parsed.rows.forEach((row) => row.splice(range.cMax + 1, 0, ""));
-          onStructureChange();
+        { type: "separator" },
+        {
+          label: "Inserir linha acima",
+          disabled: range.rMin === 0,
+          action: () => {
+            parsed.rows.splice(bodyStart, 0, parsed.headers.map(() => ""));
+            onStructureChange();
+          },
         },
-      },
-      { sep: true },
-      {
-        label: "Alinhar à esquerda",
-        action: () => {
-          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "left";
-          onStructureChange();
+        {
+          label: "Inserir linha abaixo",
+          action: () => {
+            parsed.rows.splice(range.rMax === 0 ? 0 : range.rMax, 0, parsed.headers.map(() => ""));
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Centralizar",
-        action: () => {
-          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "center";
-          onStructureChange();
+        {
+          label: "Duplicar linha",
+          disabled: !hasBodyRows,
+          action: () => {
+            const clones = parsed.rows.slice(bodyStart, bodyEnd + 1).map((row) => [...row]);
+            parsed.rows.splice(bodyEnd + 1, 0, ...clones);
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Alinhar à direita",
-        action: () => {
-          for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "right";
-          onStructureChange();
+        {
+          label: "Inserir coluna à esquerda",
+          action: () => {
+            parsed.headers.splice(range.cMin, 0, "Coluna");
+            parsed.aligns.splice(range.cMin, 0, "left");
+            parsed.rows.forEach((row) => row.splice(range.cMin, 0, ""));
+            onStructureChange();
+          },
         },
-      },
-      { sep: true },
-      {
-        label: rowCount > 1 ? `Excluir ${rowCount} linhas` : "Excluir linha",
-        disabled: !hasBodyRows,
-        action: () => {
-          parsed.rows.splice(bodyStart, rowCount);
-          onStructureChange();
+        {
+          label: "Inserir coluna à direita",
+          action: () => {
+            parsed.headers.splice(range.cMax + 1, 0, "Coluna");
+            parsed.aligns.splice(range.cMax + 1, 0, "left");
+            parsed.rows.forEach((row) => row.splice(range.cMax + 1, 0, ""));
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: colCount > 1 ? `Excluir ${colCount} colunas` : "Excluir coluna",
-        disabled: totalCols() - colCount < 1,
-        action: () => {
-          parsed.headers.splice(range.cMin, colCount);
-          parsed.aligns.splice(range.cMin, colCount);
-          parsed.rows.forEach((row) => row.splice(range.cMin, colCount));
-          onStructureChange();
+        { type: "separator" },
+        {
+          label: "Alinhar à esquerda",
+          role: "menuitemradio",
+          checked: colAlign === "left",
+          action: () => {
+            for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "left";
+            onStructureChange();
+          },
         },
-      },
-      {
-        label: "Excluir tabela",
-        action: () => onDeleteTable(),
-      },
-    ]);
+        {
+          label: "Centralizar",
+          role: "menuitemradio",
+          checked: colAlign === "center",
+          action: () => {
+            for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "center";
+            onStructureChange();
+          },
+        },
+        {
+          label: "Alinhar à direita",
+          role: "menuitemradio",
+          checked: colAlign === "right",
+          action: () => {
+            for (let c = range.cMin; c <= range.cMax; c++) parsed.aligns[c] = "right";
+            onStructureChange();
+          },
+        },
+        { type: "separator" },
+        {
+          label: rowCount > 1 ? `Excluir ${rowCount} linhas` : "Excluir linha",
+          danger: true,
+          disabled: !hasBodyRows,
+          action: () => {
+            parsed.rows.splice(bodyStart, rowCount);
+            onStructureChange();
+          },
+        },
+        {
+          label: colCount > 1 ? `Excluir ${colCount} colunas` : "Excluir coluna",
+          danger: true,
+          disabled: totalCols() - colCount < 1,
+          action: () => {
+            parsed.headers.splice(range.cMin, colCount);
+            parsed.aligns.splice(range.cMin, colCount);
+            parsed.rows.forEach((row) => row.splice(range.cMin, colCount));
+            onStructureChange();
+          },
+        },
+        {
+          label: "Excluir tabela",
+          danger: true,
+          icon: "trash",
+          action: () => onDeleteTable(),
+        },
+      ],
+    });
   };
 
   const attachCellEvents = (el: HTMLElement, r: number, c: number): void => {
@@ -1571,7 +1717,7 @@ function createSpreadsheetTable(
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (activeCtxMenu && e.target instanceof Node && activeCtxMenu.contains(e.target)) return;
+      if (e.target instanceof Node && (e.target as Element).closest?.(".dropdown-menu")) return;
       if (e.target instanceof Node && outer.contains(e.target)) return;
       if (anchor || focusCell) {
         commitEditingCell();

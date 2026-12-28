@@ -3609,11 +3609,6 @@ kbd {
 .md-block.editing {
   background: var(--bg-elevated);
   border-color: var(--border-strong);
-  padding: 6px 8px;
-}
-
-.md-block.drag-over {
-  border-top: 2px solid var(--border-strong);
 }
 
 .md-block.dragging {
@@ -3778,7 +3773,6 @@ kbd {
   cursor: pointer;
 }
 
-.slash-item:hover,
 .slash-item.active {
   background: var(--text-primary);
   color: var(--bg-panel);
@@ -3844,7 +3838,6 @@ kbd {
   cursor: pointer;
 }
 
-.palette-item:hover,
 .palette-item.active {
   background: var(--text-primary);
   color: var(--bg-panel);
@@ -4900,14 +4893,449 @@ table.obsidian-table {
   cursor: text !important;
 }
 
+/* ==========================================================================
+   V5 Polish: Zero-Shift Checkboxes, 100% Aligned Tables with Overflowing +,
+   Unified Popup Menus, Upgraded Command Palette, Find & Replace Bar,
+   Settings Inline Delete & Copy Path
+   ========================================================================== */
+
+/* Zero pixel-shift checkbox (inline-block + absolute ::before checkmark) */
+.markdown-body .task-checkbox {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline-block !important;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0 8px 0 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg-input);
+  vertical-align: -3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.markdown-body .task-checkbox:checked {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+.markdown-body .task-checkbox:checked::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid var(--text-on-accent) !important;
+  border-bottom: 2px solid var(--text-on-accent) !important;
+  transform: translate(-50%, calc(-50% - 1px)) rotate(-45deg);
+}
+
+/* 100% full-width aligned tables; right '+' button overflows cleanly into gutter */
+.obsidian-table-grid {
+  position: relative !important;
+  display: block !important;
+  width: 100%;
+}
+
+.obsidian-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  min-width: 0;
+}
+
 .table-edge-col {
-  grid-column: 2;
-  grid-row: 1;
-  margin-top: 0 !important;
+  position: absolute !important;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 6px);
+  width: 24px;
+  margin: 0 !important;
+}
+
+.table-edge-col::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 8px;
 }
 
 .table-edge-row {
-  grid-column: 1;
-  grid-row: 2;
-  margin-left: 0 !important;
+  display: flex;
+  width: 100%;
+  height: 22px;
+  margin: 5px 0 0 0 !important;
+}
+
+/* Unified Popup Menus */
+.dropdown-menu,
+.hamburger-dropdown,
+.table-ctx-menu {
+  position: fixed !important;
+  z-index: 400;
+  width: max-content !important;
+  min-width: 220px;
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px;
+}
+
+.menu-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-check .icon-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.menu-item.is-danger {
+  color: var(--danger, #e5484d);
+}
+
+.menu-item.is-danger:hover,
+.menu-item.is-danger:focus-visible {
+  background: color-mix(in srgb, var(--danger, #e5484d) 14%, transparent);
+  color: var(--danger, #e5484d);
+}
+
+/* Upgraded Command Palette */
+.palette-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.palette-back-btn {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.palette-back-btn:hover {
+  background: var(--bg-hover);
+}
+
+.palette-header-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.palette-item-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.palette-hl {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+.palette-active-dot {
+  font-size: 8px;
+  color: var(--accent);
+  margin-left: 2px;
+}
+
+.palette-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.72;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+
+.palette-sub-arrow {
+  font-size: 15px;
+  opacity: 0.65;
+}
+
+.palette-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.palette-footer kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+/* Find & Replace Floating Bar */
+.main-pane {
+  position: relative;
+}
+
+.find-bar {
+  position: absolute;
+  top: 10px;
+  right: 18px;
+  z-index: 80;
+  width: min(440px, calc(100% - 36px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.find-bar[hidden] {
+  display: none !important;
+}
+
+.find-replace-toggle {
+  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.find-replace-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.find-replace-toggle.is-expanded .icon-svg {
+  transform: rotate(90deg);
+}
+
+.find-replace-toggle .icon-svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.12s ease;
+}
+
+.find-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.find-row[hidden] {
+  display: none !important;
+}
+
+.find-input-wrap {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  padding: 0 4px 0 8px;
+}
+
+.find-input-wrap:focus-within {
+  border-color: var(--accent, var(--border-strong));
+}
+
+.find-input-wrap.is-error {
+  border-color: var(--danger, #e5484d);
+}
+
+.find-input,
+.find-replace-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.find-replace-input {
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  padding: 0 8px;
+}
+
+.find-replace-input:focus {
+  border-color: var(--accent, var(--border-strong));
+}
+
+.find-toggles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.find-toggle-btn {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.find-toggle-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.find-toggle-btn[aria-pressed="true"] {
+  background: var(--text-primary);
+  color: var(--bg-panel);
+}
+
+.find-count {
+  min-width: 42px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+.find-icon-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: none;
+}
+
+.find-icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.find-icon-btn .icon-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.find-action-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+}
+
+.find-action-btn:hover {
+  background: var(--bg-hover);
+}
+
+::highlight(graphite-find) {
+  background-color: color-mix(in srgb, var(--text-primary) 22%, transparent);
+}
+
+::highlight(graphite-find-active) {
+  background-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+/* Settings inline card delete & about copy path */
+.theme-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-delete-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.card-delete-btn:hover {
+  background: color-mix(in srgb, var(--danger, #e5484d) 16%, transparent);
+  color: var(--danger, #e5484d);
+}
+
+.card-delete-btn .icon-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.about-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-compact {
+  padding: 3px 8px;
+  font-size: 11.5px;
 }

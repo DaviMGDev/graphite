@@ -19,6 +19,7 @@ export const ICON_PATHS = {
   reading: '<path d="M12 6.5C10 4.8 7 4.5 3.5 5.5v13c3.5-1 6.5-.7 8.5 1 2-1.7 5-2 8.5-1v-13c-3.5-1-6.5-.7-8.5 1z"/><path d="M12 6.5v13"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   "chevron-right": '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+  "chevron-up": '<path d="M5.5 14.5 12 8l6.5 6.5"/>',
   "chevron-down": '<path d="M5.5 9.5 12 16l6.5-6.5"/>',
   "chevron-left": '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15.2 15.2 20.5 20.5"/>',
