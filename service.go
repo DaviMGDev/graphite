@@ -102,6 +102,14 @@ func (a *AppService) ReadImageDataURL(basePath, src string) (string, error) {
 	return a.store.ReadImageDataURL(basePath, src)
 }
 
+func (a *AppService) ImportDroppedImage(basePath, sourcePath string) (string, error) {
+	return a.store.ImportDroppedImage(basePath, sourcePath)
+}
+
+func (a *AppService) SaveClipboardImage(basePath, mimeType, base64Data string) (string, error) {
+	return a.store.SaveClipboardImage(basePath, mimeType, base64Data)
+}
+
 func (a *AppService) OpenExternal(rawURL string) error {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {

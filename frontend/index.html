@@ -7,7 +7,7 @@
     <title>Graphite</title>
   </head>
   <body>
-    <div id="app" class="app-shell">
+    <div id="app" class="app-shell" data-file-drop-target>
       <!-- ==================== BARRA SUPERIOR (TABS + CONTROLES NATIVOS WINDOWS 11) ==================== -->
       <header class="titlebar" id="headerbar" role="banner">
         <div class="titlebar-left">
@@ -125,6 +125,13 @@
           <span id="status-theme" class="status-item"></span>
         </div>
       </footer>
+      <div id="file-drop-overlay" class="file-drop-overlay" hidden aria-hidden="true">
+        <div class="file-drop-card">
+          <span class="file-drop-icon" data-icon="open"></span>
+          <strong>Solte para abrir ou inserir</strong>
+          <span>Arquivos abrem em nova aba · Imagens são inseridas no documento</span>
+        </div>
+      </div>
     </div>
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
     <div id="modal-root"></div>

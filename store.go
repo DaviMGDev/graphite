@@ -567,8 +567,8 @@ func (s *Store) ResolveRelativeFile(basePath, href string) (string, error) {
 }
 
 // ReadImageDataURL loads a raster image referenced by a relative path from the
-// folder of basePath and returns it as a data URL. Remote URLs, absolute paths,
-// data URLs and escaping the document folder are rejected.
+// folder of basePath (or app attachments dir for unsaved drafts) and returns
+// it as a data URL. Remote URLs, absolute paths, data URLs and escapes are rejected.
 func (s *Store) ReadImageDataURL(basePath, src string) (string, error) {
 	src = strings.TrimSpace(src)
 	if src == "" {
@@ -584,13 +584,30 @@ func (s *Store) ReadImageDataURL(basePath, src string) (string, error) {
 	if strings.Contains(low, "://") || strings.HasPrefix(low, "//") || filepath.IsAbs(src) || strings.HasPrefix(src, "/") || strings.HasPrefix(src, `\`) {
 		return "", errors.New("a imagem precisa usar um caminho relativo")
 	}
+	slashSrc := strings.ReplaceAll(src, `\`, "/")
+	var target string
 	if strings.TrimSpace(basePath) == "" {
-		return "", errors.New("salve o documento para carregar imagens locais")
-	}
-	baseDir := filepath.Clean(filepath.Dir(basePath))
-	target := filepath.Clean(filepath.Join(baseDir, strings.ReplaceAll(src, "/", string(filepath.Separator))))
-	if !isWithin(baseDir, target) {
-		return "", errors.New("imagem fora da pasta do documento")
+		if !strings.HasPrefix(slashSrc, "attachments/") {
+			return "", errors.New("salve o documento para carregar imagens locais")
+		}
+		attDir := filepath.Clean(s.attachmentsDir())
+		target = filepath.Clean(filepath.Join(attDir, strings.TrimPrefix(slashSrc, "attachments/")))
+		if !isWithin(attDir, target) {
+			return "", errors.New("imagem fora da pasta de anexos")
+		}
+	} else {
+		baseDir := filepath.Clean(filepath.Dir(basePath))
+		target = filepath.Clean(filepath.Join(baseDir, strings.ReplaceAll(src, "/", string(filepath.Separator))))
+		if !isWithin(baseDir, target) {
+			return "", errors.New("imagem fora da pasta do documento")
+		}
+		if _, err := os.Stat(target); err != nil && strings.HasPrefix(slashSrc, "attachments/") {
+			attDir := filepath.Clean(s.attachmentsDir())
+			fallback := filepath.Clean(filepath.Join(attDir, strings.TrimPrefix(slashSrc, "attachments/")))
+			if isWithin(attDir, fallback) {
+				target = fallback
+			}
+		}
 	}
 	mime, ok := imageMimes[strings.ToLower(filepath.Ext(target))]
 	if !ok {
@@ -608,6 +625,140 @@ func (s *Store) ReadImageDataURL(basePath, src string) (string, error) {
 		return "", errors.New("não foi possível ler a imagem")
 	}
 	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+func (s *Store) attachmentsDir() string {
+	return filepath.Join(s.DataDir, "attachments")
+}
+
+var nonFileSlug = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
+
+func uniqueDestPath(dir, stem, ext string) string {
+	cleanStem := strings.Trim(nonFileSlug.ReplaceAllString(strings.TrimSpace(stem), "-"), "-.")
+	if cleanStem == "" {
+		cleanStem = "imagem"
+	}
+	candidate := filepath.Join(dir, cleanStem+ext)
+	if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+		return candidate
+	}
+	for i := 2; i < 10000; i++ {
+		next := filepath.Join(dir, fmt.Sprintf("%s-%d%s", cleanStem, i, ext))
+		if _, err := os.Stat(next); errors.Is(err, os.ErrNotExist) {
+			return next
+		}
+	}
+	return filepath.Join(dir, fmt.Sprintf("%s-%d%s", cleanStem, time.Now().UnixNano(), ext))
+}
+
+func (s *Store) ImportDroppedImage(basePath, sourcePath string) (string, error) {
+	sourcePath = strings.TrimSpace(sourcePath)
+	if sourcePath == "" {
+		return "", errors.New("caminho de imagem vazio")
+	}
+	cleanSrc := filepath.Clean(sourcePath)
+	ext := strings.ToLower(filepath.Ext(cleanSrc))
+	if _, ok := imageMimes[ext]; !ok {
+		return "", errors.New("formato de imagem não suportado")
+	}
+	info, err := os.Stat(cleanSrc)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", errors.New("imagem não encontrada")
+	}
+	if info.Size() > maxImageBytes {
+		return "", fmt.Errorf("imagem grande demais (limite de %d MB)", maxImageBytes>>20)
+	}
+	if strings.TrimSpace(basePath) != "" {
+		baseDir := filepath.Clean(filepath.Dir(basePath))
+		if isWithin(baseDir, cleanSrc) {
+			rel, err := filepath.Rel(baseDir, cleanSrc)
+			if err == nil {
+				return filepath.ToSlash(rel), nil
+			}
+		}
+		destDir := filepath.Join(baseDir, "assets")
+		if err := os.MkdirAll(destDir, 0o755); err != nil {
+			return "", errors.New("não foi possível criar pasta assets")
+		}
+		stem := strings.TrimSuffix(filepath.Base(cleanSrc), filepath.Ext(cleanSrc))
+		dst := uniqueDestPath(destDir, stem, ext)
+		data, err := os.ReadFile(cleanSrc)
+		if err != nil {
+			return "", errors.New("não foi possível ler a imagem")
+		}
+		if err := os.WriteFile(dst, data, 0o644); err != nil {
+			return "", errors.New("não foi possível salvar a imagem")
+		}
+		return "assets/" + filepath.Base(dst), nil
+	}
+	destDir := s.attachmentsDir()
+	if err := os.MkdirAll(destDir, 0o755); err != nil {
+		return "", errors.New("não foi possível criar pasta de anexos")
+	}
+	stem := strings.TrimSuffix(filepath.Base(cleanSrc), filepath.Ext(cleanSrc))
+	dst := uniqueDestPath(destDir, stem, ext)
+	data, err := os.ReadFile(cleanSrc)
+	if err != nil {
+		return "", errors.New("não foi possível ler a imagem")
+	}
+	if err := os.WriteFile(dst, data, 0o644); err != nil {
+		return "", errors.New("não foi possível salvar a imagem")
+	}
+	return "attachments/" + filepath.Base(dst), nil
+}
+
+var mimeToExt = map[string]string{
+	"image/png":     ".png",
+	"image/jpeg":    ".jpg",
+	"image/jpg":     ".jpg",
+	"image/webp":    ".webp",
+	"image/gif":     ".gif",
+	"image/bmp":     ".bmp",
+	"image/svg+xml": ".svg",
+	"image/avif":    ".avif",
+}
+
+func (s *Store) SaveClipboardImage(basePath, mimeType, base64Data string) (string, error) {
+	mimeType = strings.ToLower(strings.TrimSpace(mimeType))
+	if mimeType == "" {
+		mimeType = "image/png"
+	}
+	ext, ok := mimeToExt[mimeType]
+	if !ok {
+		return "", errors.New("formato de imagem não suportado")
+	}
+	raw := strings.TrimSpace(base64Data)
+	if idx := strings.Index(raw, ","); idx >= 0 && strings.HasPrefix(strings.ToLower(raw[:idx]), "data:") {
+		raw = raw[idx+1:]
+	}
+	data, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(data) == 0 {
+		return "", errors.New("dados de imagem inválidos")
+	}
+	if int64(len(data)) > maxImageBytes {
+		return "", fmt.Errorf("imagem grande demais (limite de %d MB)", maxImageBytes>>20)
+	}
+	stem := "imagem-" + time.Now().Format("20060102-150405")
+	if strings.TrimSpace(basePath) != "" {
+		destDir := filepath.Join(filepath.Clean(filepath.Dir(basePath)), "assets")
+		if err := os.MkdirAll(destDir, 0o755); err != nil {
+			return "", errors.New("não foi possível criar pasta assets")
+		}
+		dst := uniqueDestPath(destDir, stem, ext)
+		if err := os.WriteFile(dst, data, 0o644); err != nil {
+			return "", errors.New("não foi possível salvar a imagem")
+		}
+		return "assets/" + filepath.Base(dst), nil
+	}
+	destDir := s.attachmentsDir()
+	if err := os.MkdirAll(destDir, 0o755); err != nil {
+		return "", errors.New("não foi possível criar pasta de anexos")
+	}
+	dst := uniqueDestPath(destDir, stem, ext)
+	if err := os.WriteFile(dst, data, 0o644); err != nil {
+		return "", errors.New("não foi possível salvar a imagem")
+	}
+	return "attachments/" + filepath.Base(dst), nil
 }
 
 func decodePath(s string) (string, error) {

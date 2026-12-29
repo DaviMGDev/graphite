@@ -104,10 +104,17 @@ func main() {
 		MinWidth:         900,
 		MinHeight:        560,
 		Frameless:        true,
+		EnableFileDrop:   true,
 		BackgroundColour: application.NewRGB(27, 28, 30),
 		URL:              "/",
 	})
 	service.attach(app, window)
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		files := e.Context().DroppedFiles()
+		if len(files) > 0 {
+			window.EmitEvent("graphite:files-dropped", files)
+		}
+	})
 
 	// Give the frontend a moment to write its session (tabs, drafts) before the
 	// window goes away. 0 = open, 1 = waiting for the renderer, 2 = close approved.

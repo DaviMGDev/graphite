@@ -114,6 +114,71 @@ func TestSaveConflictMissingAndForce(t *testing.T) {
 	}
 }
 
+func TestImportDroppedAndClipboardImages(t *testing.T) {
+	s := newTestStore(t)
+	docDir := t.TempDir()
+	docPath := filepath.Join(docDir, "nota.md")
+	extDir := t.TempDir()
+	imgBytes := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	extImg := filepath.Join(extDir, "foto teste.png")
+	if err := os.WriteFile(extImg, imgBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// External image copied into docDir/assets/
+	rel, err := s.ImportDroppedImage(docPath, extImg)
+	if err != nil {
+		t.Fatalf("ImportDroppedImage saved doc failed: %v", err)
+	}
+	if !strings.HasPrefix(rel, "assets/") || !strings.HasSuffix(rel, ".png") {
+		t.Fatalf("unexpected rel path: %q", rel)
+	}
+	if _, err := os.Stat(filepath.Join(docDir, filepath.FromSlash(rel))); err != nil {
+		t.Fatalf("copied image missing: %v", err)
+	}
+
+	// Image already inside docDir returns relative path without duplicating
+	localImg := filepath.Join(docDir, "local.png")
+	if err := os.WriteFile(localImg, imgBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	relLocal, err := s.ImportDroppedImage(docPath, localImg)
+	if err != nil || relLocal != "local.png" {
+		t.Fatalf("expected local.png, got %q (%v)", relLocal, err)
+	}
+
+	// Unsaved draft image copied into appdata/attachments/ and readable via ReadImageDataURL
+	relDraft, err := s.ImportDroppedImage("", extImg)
+	if err != nil {
+		t.Fatalf("ImportDroppedImage draft failed: %v", err)
+	}
+	if !strings.HasPrefix(relDraft, "attachments/") {
+		t.Fatalf("expected attachments/ prefix, got %q", relDraft)
+	}
+	dataURL, err := s.ReadImageDataURL("", relDraft)
+	if err != nil || !strings.HasPrefix(dataURL, "data:image/png;base64,") {
+		t.Fatalf("ReadImageDataURL draft failed: %q (%v)", dataURL, err)
+	}
+
+	// Clipboard image for saved doc & unsaved draft
+	b64 := base64.StdEncoding.EncodeToString(imgBytes)
+	relClipDoc, err := s.SaveClipboardImage(docPath, "image/png", b64)
+	if err != nil || !strings.HasPrefix(relClipDoc, "assets/") {
+		t.Fatalf("SaveClipboardImage saved doc failed: %q (%v)", relClipDoc, err)
+	}
+	relClipDraft, err := s.SaveClipboardImage("", "image/png", b64)
+	if err != nil || !strings.HasPrefix(relClipDraft, "attachments/") {
+		t.Fatalf("SaveClipboardImage draft failed: %q (%v)", relClipDraft, err)
+	}
+	if _, err := s.ReadImageDataURL("", relClipDraft); err != nil {
+		t.Fatalf("ReadImageDataURL clipboard draft failed: %v", err)
+	}
+	// Fallback from saved doc to attachments/ if saved after pasting into draft
+	if _, err := s.ReadImageDataURL(docPath, relClipDraft); err != nil {
+		t.Fatalf("ReadImageDataURL fallback failed: %v", err)
+	}
+}
+
 func TestSaveValidation(t *testing.T) {
 	s := newTestStore(t)
 	if r := s.SaveFile(SaveRequest{Path: "relativo.md", Content: "x"}); r.OK || r.Error == "" {

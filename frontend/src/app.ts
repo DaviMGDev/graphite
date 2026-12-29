@@ -119,6 +119,7 @@ interface DomRefs {
   statusPosition: HTMLElement;
   statusCounts: HTMLElement;
   statusTheme: HTMLElement;
+  fileDropOverlay: HTMLElement;
 }
 
 const MAX_TABS = 40;
@@ -181,6 +182,7 @@ function initDom(): void {
     statusPosition: requireElement("status-position"),
     statusCounts: requireElement("status-counts"),
     statusTheme: requireElement("status-theme"),
+    fileDropOverlay: requireElement("file-drop-overlay"),
   };
   dom.sourceEditor.placeholder =
     "Escreva em Markdown… use # para títulos, [[nome]] para links entre notas e ```mermaid para diagramas.";
@@ -2908,6 +2910,164 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
 
 // ---------- Event wiring ----------
 
+function isImagePath(path: string): boolean {
+  return /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(path.trim());
+}
+
+function imageAltFromPath(path: string): string {
+  const name = basename(path);
+  return stripExtension(name) || "imagem";
+}
+
+function insertMarkdownIntoActiveTab(snippet: string): void {
+  const tab = activeTab();
+  if (!tab) return;
+  dismissedEmptyTabs.add(tab.id);
+  if (state.viewMode === "reading") {
+    state.viewMode = "preview";
+    applyViewMode();
+  }
+  const activeEl = document.activeElement;
+  if (state.viewMode === "source") {
+    const ta = dom.sourceEditor;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    const before = ta.value.slice(0, start);
+    const after = ta.value.slice(end);
+    const prefix = before && !before.endsWith("\n") ? "\n\n" : before && !before.endsWith("\n\n") ? "\n" : "";
+    const suffix = after && !after.startsWith("\n") ? "\n\n" : "";
+    const next = `${before}${prefix}${snippet}${suffix}${after}`;
+    pushUndoSnapshot(tab, tab.content);
+    tab.content = next;
+    ta.value = next;
+    const caret = before.length + prefix.length + snippet.length;
+    ta.setSelectionRange(caret, caret);
+    syncDirty(tab);
+    tab.outline = extractOutline(next);
+    previewKey = "";
+    updateStatus();
+    updateWindowTitle();
+    scheduleAutoSave(tab);
+    scheduleSessionSave();
+    return;
+  }
+  if (activeEl instanceof HTMLTextAreaElement && activeEl.classList.contains("block-textarea")) {
+    const start = activeEl.selectionStart ?? activeEl.value.length;
+    const end = activeEl.selectionEnd ?? activeEl.value.length;
+    const before = activeEl.value.slice(0, start);
+    const after = activeEl.value.slice(end);
+    const prefix = before && !before.endsWith("\n") ? "\n\n" : "";
+    const suffix = after && !after.startsWith("\n") ? "\n\n" : "";
+    activeEl.value = `${before}${prefix}${snippet}${suffix}${after}`;
+    activeEl.dispatchEvent(new Event("input", { bubbles: true }));
+    activeEl.blur();
+    return;
+  }
+  const next = tab.content.trim() ? `${tab.content.replace(/\s+$/, "")}\n\n${snippet}\n` : `${snippet}\n`;
+  pushUndoSnapshot(tab, tab.content);
+  tab.content = next;
+  if (dom.sourceEditor.value !== next) dom.sourceEditor.value = next;
+  syncDirty(tab);
+  tab.outline = extractOutline(next);
+  previewKey = "";
+  updateStatus();
+  updateWindowTitle();
+  scheduleAutoSave(tab);
+  scheduleSessionSave();
+  void renderPreview(true);
+}
+
+async function handleDroppedPaths(paths: string[]): Promise<void> {
+  const unique = Array.from(new Set(paths.map((p) => p.trim()).filter(Boolean)));
+  if (unique.length === 0) return;
+  const images = unique.filter(isImagePath);
+  const docs = unique.filter((p) => !isImagePath(p));
+
+  for (const docPath of docs) {
+    await openPath(docPath);
+  }
+  if (images.length === 0) return;
+  const tab = activeTab();
+  if (!tab) return;
+  const snippets: string[] = [];
+  for (const imgPath of images) {
+    try {
+      const rel = await AppService.ImportDroppedImage(tab.path, imgPath);
+      snippets.push(`![${imageAltFromPath(imgPath)}](${rel})`);
+    } catch (error) {
+      showToast(`Não foi possível importar “${basename(imgPath)}”: ${errorMessage(error)}`, "error", 5200);
+    }
+  }
+  if (snippets.length > 0) {
+    insertMarkdownIntoActiveTab(snippets.join("\n\n"));
+    showToast(
+      snippets.length === 1 ? "Imagem inserida no documento." : `${snippets.length} imagens inseridas no documento.`,
+      "success",
+      2200,
+    );
+  }
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = typeof reader.result === "string" ? reader.result : "";
+      const comma = res.indexOf(",");
+      resolve(comma >= 0 ? res.slice(comma + 1) : res);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Falha ao ler imagem"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleImagePaste(event: ClipboardEvent): Promise<void> {
+  if (document.querySelector(".modal-backdrop")) return;
+  const activeEl = document.activeElement as HTMLElement | null;
+  if (activeEl?.closest(".find-bar, .palette-panel, .fm-card")) return;
+
+  const files: File[] = [];
+  const items = event.clipboardData?.items;
+  if (items) {
+    for (const item of Array.from(items)) {
+      if (item.kind === "file" && item.type.startsWith("image/")) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+  }
+  if (files.length === 0 && event.clipboardData?.files) {
+    for (const f of Array.from(event.clipboardData.files)) {
+      if (f.type.startsWith("image/") || isImagePath(f.name)) files.push(f);
+    }
+  }
+  if (files.length === 0) return;
+
+  event.preventDefault();
+  const tab = activeTab();
+  if (!tab) return;
+  const snippets: string[] = [];
+  for (const file of files) {
+    try {
+      const base64 = await readFileAsBase64(file);
+      const mime = file.type || "image/png";
+      const rel = await AppService.SaveClipboardImage(tab.path, mime, base64);
+      const alt = file.name && file.name !== "image.png" ? stripExtension(file.name) : "imagem";
+      snippets.push(`![${alt}](${rel})`);
+    } catch (error) {
+      showToast(`Não foi possível colar a imagem: ${errorMessage(error)}`, "error", 5200);
+    }
+  }
+  if (snippets.length > 0) {
+    insertMarkdownIntoActiveTab(snippets.join("\n\n"));
+    showToast(
+      snippets.length === 1 ? "Imagem colada no documento." : `${snippets.length} imagens coladas no documento.`,
+      "success",
+      2200,
+    );
+  }
+}
+
 function wireEvents(): void {
   if (eventsWired) return;
 
@@ -3001,9 +3161,42 @@ function wireEvents(): void {
   });
 
   window.addEventListener("keydown", handleGlobalKeydown);
-  // Prevent the WebView from navigating to files dropped onto the window.
-  window.addEventListener("dragover", (event) => event.preventDefault());
-  window.addEventListener("drop", (event) => event.preventDefault());
+  // Drag-and-drop overlay & native Wails file drop handler
+  let fileDragDepth = 0;
+  const isFileDrag = (event: DragEvent): boolean =>
+    Boolean(event.dataTransfer?.types && Array.from(event.dataTransfer.types).includes("Files"));
+  window.addEventListener("dragenter", (event) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    fileDragDepth += 1;
+    dom.fileDropOverlay.hidden = false;
+  });
+  window.addEventListener("dragover", (event) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+  });
+  window.addEventListener("dragleave", (event) => {
+    if (!isFileDrag(event)) return;
+    fileDragDepth = Math.max(0, fileDragDepth - 1);
+    if (fileDragDepth === 0) dom.fileDropOverlay.hidden = true;
+  });
+  window.addEventListener("drop", (event) => {
+    event.preventDefault();
+    fileDragDepth = 0;
+    dom.fileDropOverlay.hidden = true;
+  });
+  Events.On("graphite:files-dropped", (ev: { data?: unknown }) => {
+    fileDragDepth = 0;
+    dom.fileDropOverlay.hidden = true;
+    const raw = ev?.data;
+    const paths = Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
+    if (paths.length > 0) {
+      void handleDroppedPaths(paths);
+    }
+  });
+  document.addEventListener("paste", (event) => {
+    void handleImagePaste(event);
+  });
   window.addEventListener("pagehide", flushSessionNow);
   window.addEventListener("blur", () => {
     if (sessionPending) flushSessionNow();

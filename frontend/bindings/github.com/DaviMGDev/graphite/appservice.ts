@@ -42,6 +42,10 @@ export function GetBootstrap(): $CancellablePromise<$models.Bootstrap> {
     return $Call.ByID(965200500);
 }
 
+export function ImportDroppedImage(basePath: string, sourcePath: string): $CancellablePromise<string> {
+    return $Call.ByID(3617472176, basePath, sourcePath);
+}
+
 export function ImportFontDialog(): $CancellablePromise<$models.FontInfo> {
     return $Call.ByID(1499408846);
 }
@@ -94,6 +98,10 @@ export function ResolveRelativeFile(basePath: string, href: string): $Cancellabl
  */
 export function SaveAsDialog(defaultName: string, startDir: string): $CancellablePromise<string> {
     return $Call.ByID(4103739727, defaultName, startDir);
+}
+
+export function SaveClipboardImage(basePath: string, mimeType: string, base64Data: string): $CancellablePromise<string> {
+    return $Call.ByID(2586742468, basePath, mimeType, base64Data);
 }
 
 export function SaveFile(req: $models.SaveRequest): $CancellablePromise<$models.SaveResult> {
